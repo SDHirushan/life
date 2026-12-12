@@ -30,31 +30,71 @@ function isYearTarget() {
   return currentMode === 'years' && !selectedRoadmapMonth;
 }
 
-let yearData = storedYears.map(record => ({
-  tasks: [], notes: '', done: false, ...record.data
+const { preparePlan, progress: planProgress } = window.LQMilestoneModel;
+const MONTH_STORAGE = 'lifequest-user-months-v1';
+const HIERARCHY_STORAGE = 'lifequest-user-hierarchy-v1';
+const yearData = storedYears.map(record => preparePlan({
+  notes: '', done: false, ...record.data
 }));
 
-function persistYearRoadmap() {
+function savePlans(key, value) {
   try {
-    localStorage.setItem(ROADMAP_STORAGE, JSON.stringify({
-      years: chapters.map((chapter, index) => ({ chapter, data: yearData[index] }))
-    }));
-    $('save-note').textContent = 'Progress saves in this browser.';
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    $('save-note').textContent = 'Storage unavailable — changes last for this visit.';
+    return false;
   }
 }
 
-let savedAnnual = {};
-try { savedAnnual = JSON.parse(localStorage.getItem('lifequest-user-months-v1') || '{}'); } catch {}
+function persistYearRoadmap() {
+  return savePlans(ROADMAP_STORAGE, {
+    years: chapters.map((chapter, index) => ({ chapter, data: yearData[index] }))
+  });
+}
 
-let savedWeeks = {};
-try { savedWeeks = JSON.parse(localStorage.getItem('lifequest-user-weeks-v1') || '{}'); } catch {}
+function loadRecords(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return Object.fromEntries(Object.entries(value).filter(([, plan]) =>
+        plan && typeof plan === 'object' && !Array.isArray(plan)
+      ));
+    }
+  } catch {}
+  return {};
+}
+
+const savedAnnual = loadRecords(MONTH_STORAGE);
+const savedWeeks = loadRecords('lifequest-user-weeks-v1');
+const hierarchyState = loadRecords(HIERARCHY_STORAGE);
+Object.values(savedAnnual).forEach(preparePlan);
+
+// Include older weekly plans in progress even before their month is opened.
+// Use the same records for the editor, progress summary and year deletion.
+for (const [key, legacy] of Object.entries(savedWeeks)) {
+  const [year, month, number] = key.split('_').map(Number);
+  if (!year || !Number.isInteger(month) || !number) continue;
+  const id = weekId(year, month, number);
+  if (hierarchyState[id]?.importedLegacy) continue;
+  const record = hierarchyState[id] ??= {};
+  if (!record.tasks?.length) record.tasks = legacy.tasks;
+  record.notes ||= legacy.notes || '';
+  record.title ||= legacy.customName || '';
+  record.description ||= legacy.customTitle || '';
+  record.done ??= Boolean(legacy.done);
+  record.importedLegacy = true;
+}
+// Merge extra milestones last so a bonus goal cannot hide older weekly quests.
+Object.values(hierarchyState).forEach(preparePlan);
+
+function weekId(year, month, number) {
+  const pad = n => String(n).padStart(2, '0');
+  return `week:${year}-${pad(month + 1)}-${pad(number)}`;
+}
 
 function getMonthStorage(year, mIdx) {
   let key = `${year}_${mIdx}`;
   if (!savedAnnual[key]) {
-    let c = monthChapters[mIdx];
     savedAnnual[key] = {
       tasks: [],
       notes: '',
@@ -92,7 +132,6 @@ function getYearChapterImage(i) {
 // ========================================
 
 const YEAR_PHOTO_DB = 'lifequest-hierarchy-photos-v1';
-const YEAR_PHOTO_LIMIT = 10;
 
 function hasYearChapterImage(i) {
   return Boolean(getYearChapterImage(i) || yearData[i]?.hasGalleryPhotos);
@@ -227,7 +266,7 @@ async function lqAddGalleryFiles(dbName, storeName, prefix, files, occupied) {
   const available = Math.max(0, LQ_GALLERY_LIMIT - occupied);
 
   if (!available) {
-    alert(`This milestone already has the maximum of ${LQ_GALLERY_LIMIT} photos.`);
+    alert(`This gallery already has the maximum of ${LQ_GALLERY_LIMIT} photos.`);
     return { added: 0, skipped: selected.length };
   }
 
@@ -255,7 +294,7 @@ async function lqAddGalleryFiles(dbName, storeName, prefix, files, occupied) {
   }
 
   if (selected.length > filesToAdd.length) {
-    alert(`Added ${filesToAdd.length} photo(s). The limit is ${LQ_GALLERY_LIMIT} photos per milestone.`);
+    alert(`Added ${filesToAdd.length} photo(s). The limit is ${LQ_GALLERY_LIMIT} photos per gallery.`);
   }
 
   return { added: filesToAdd.length, skipped: selected.length - filesToAdd.length };
@@ -269,53 +308,6 @@ window.LQPhotos = {
   release: lqReleaseGallery,
   compress: compressImageToBlob
 };
-
-// Save and retrieve year milestone photos using IndexedDB
-function yearPhotoOp(mode, key, blob) {
-  return lqPhotoOp(YEAR_PHOTO_DB, 'photos', mode, key, blob);
-}
-
-// Load all photos belonging to one year milestone
-async function readYearGallery(i) {
-  const gallery = [];
-  const legacyImage = getYearChapterImage(i);
-
-  // Keep the existing single photo as the first photo
-  if (legacyImage) {
-    gallery.push({
-      key: null,
-      src: legacyImage,
-      legacy: true
-    });
-  }
-
-  const stored = await yearPhotoOp('list', yearPhotoPrefix(i));
-
-  stored.forEach(item => {
-    if (item.blob instanceof Blob) {
-      gallery.push({
-        key: item.key,
-        src: URL.createObjectURL(item.blob),
-        legacy: false
-      });
-    }
-  });
-
-  return gallery;
-}
-
-// Release temporary image URLs to avoid memory leaks
-function releaseYearGallery(gallery, keepURL = null) {
-  (gallery || []).forEach(item => {
-    if (
-      !item.legacy &&
-      item.src &&
-      item.src !== keepURL
-    ) {
-      URL.revokeObjectURL(item.src);
-    }
-  });
-}
 
 // Compress uploaded images before saving them
 function compressImageToBlob(file) {
@@ -365,278 +357,76 @@ function compressImageToBlob(file) {
   });
 }
 
-async function addYearGalleryFiles(i, files) {
-    const selected = Array.from(files || [])
-        .filter(file => file && file.type.startsWith('image/'));
-
-    if (!selected.length) return 0;
-
-    const existing = await yearPhotoOp(
-        'list',
-        yearPhotoPrefix(i)
-    );
-
-    const legacyCount = getYearChapterImage(i) ? 1 : 0;
-
-    const available = Math.max(
-        0,
-        YEAR_PHOTO_LIMIT - existing.length - legacyCount
-    );
-
-    if (!available) {
-        alert(`This milestone already has the maximum of ${YEAR_PHOTO_LIMIT} photos.`);
-        return 0;
+// The plan editor and full-screen viewer share the same gallery keys.
+function yearGallerySpec(i) {
+  const record = yearData[i];
+  return {
+    db: YEAR_PHOTO_DB, store: 'photos', prefix: yearPhotoPrefix(i),
+    get legacySrc() { return record.image; },
+    clearLegacy() { delete record.image; },
+    updateCount(count) {
+      record.hasGalleryPhotos = count > 0;
+      persistYearRoadmap();
     }
-
-    const filesToAdd = selected.slice(0, available);
-    const blobs = [];
-
-    for (const file of filesToAdd) {
-        blobs.push(await compressImageToBlob(file));
-    }
-
-    const savedKeys = [];
-
-    try {
-        for (let index = 0; index < blobs.length; index++) {
-            const key = yearPhotoPrefix(i) +
-                `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`;
-
-            await yearPhotoOp('put', key, blobs[index]);
-            savedKeys.push(key);
-        }
-    } catch (error) {
-        for (const key of savedKeys) {
-            try {
-                await yearPhotoOp('delete', key);
-            } catch {}
-        }
-
-        throw error;
-    }
-
-    yearData[i].hasGalleryPhotos = true;
-
-    try {
-        persistYearRoadmap();
-    } catch (error) {
-        console.warn('Gallery photos saved, but the map indicator could not be updated.', error);
-    }
-
-    if (selected.length > filesToAdd.length) {
-        alert(`Added ${filesToAdd.length} photo(s). The limit is ${YEAR_PHOTO_LIMIT} photos per milestone.`);
-    }
-
-    if (currentMode === 'years' && selectedYearIdx === i) {
-        selectYearChapter(i);
-    }
-
-    return filesToAdd.length;
+  };
 }
 
-
-async function deleteYearGalleryEntry(i, entry) {
-    if (entry.legacy) {
-        delete yearData[i].image;
-    } else {
-        await yearPhotoOp('delete', entry.key);
+function monthGallerySpec(year, month) {
+  const id = `${year}_${month}`;
+  const record = getMonthStorage(year, month);
+  return {
+    db: 'lifequest-month-vision-images', store: 'images',
+    primaryKey: id, prefix: `gallery:${id}:`,
+    get legacySrc() { return record.image; },
+    clearLegacy() {
+      delete record.image;
+      localStorage.setItem('lifequest-user-months-v1', JSON.stringify(savedAnnual));
     }
-
-    const remaining = await yearPhotoOp(
-        'list',
-        yearPhotoPrefix(i)
-    );
-
-    yearData[i].hasGalleryPhotos = Boolean(
-        getYearChapterImage(i) || remaining.length
-    );
-
-    try {
-        persistYearRoadmap();
-    } catch (error) {
-        console.warn('Photo removed, but the gallery indicator could not be updated.', error);
-    }
-
-    if (currentMode === 'years' && selectedYearIdx === i) {
-        selectYearChapter(i);
-    }
+  };
 }
 
-// ========================================
-// MAIN YEAR MILESTONE PHOTO GALLERY
-// ========================================
-
-let mainPointGallery = [];
-let mainPointPhotoIndex = 0;
-let mainPointGalleryToken = 0;
-let mainPointGallerySpec = null;
-
-function lqPad2(n) {
-    return String(n).padStart(2, '0');
+function stopGallerySpec(id) {
+  return {
+    db: YEAR_PHOTO_DB, store: 'photos',
+    primaryKey: id, prefix: `gallery:${id}:`
+  };
 }
 
-function releaseMainPointGallery(gallery) {
-    lqReleaseGallery(gallery);
+function weekGallerySpec(year, mIndex, weekNum) {
+  const record = getWeekStorage(year, mIndex, weekNum);
+  return {
+    ...stopGallerySpec(weekId(year, mIndex, weekNum)),
+    get legacySrc() { return record.image; },
+    clearLegacy() {
+      delete record.image;
+      localStorage.setItem('lifequest-user-weeks-v1', JSON.stringify(savedWeeks));
+    }
+  };
 }
 
-// Describes where the currently selected milestone keeps its photos.
-// The original single photo stays the first gallery item.
-function currentPointGallerySpec() {
-    if (isYearTarget()) {
-        const i = selectedYearIdx;
-        return {
-            db: YEAR_PHOTO_DB,
-            store: 'photos',
-            prefix: yearPhotoPrefix(i),
-            primaryKey: null,
-            legacySrc: getYearChapterImage(i),
-            isYear: true,
-            clearLegacy: () => { delete yearData[i].image; },
-            saveLegacy: () => {
-                try { persistYearRoadmap(); } catch {}
-            }
-        };
-    }
-
-    if (selectedWeekNode) {
-        const w = selectedWeekNode;
-        const id = `week:${selectedYear}-${lqPad2(w.mIndex + 1)}-${lqPad2(w.weekNum)}`;
-        const wData = getWeekStorage(selectedYear, w.mIndex, w.weekNum);
-        return {
-            db: YEAR_PHOTO_DB,
-            store: 'photos',
-            prefix: `gallery:${id}:`,
-            primaryKey: id,
-            legacySrc: wData.image || '',
-            isWeek: true,
-            clearLegacy: () => { delete wData.image; },
-            saveLegacy: () => {
-                try {
-                    localStorage.setItem('lifequest-user-weeks-v1', JSON.stringify(savedWeeks));
-                } catch {}
-            }
-        };
-    }
-
-    const y = selectedYear;
-    const m = selectedMonthIdx;
-    const id = `${y}_${m}`;
-    const mData = getMonthStorage(y, m);
-    return {
-        db: 'lifequest-month-vision-images',
-        store: 'images',
-        prefix: `gallery:${id}:`,
-        primaryKey: id,
-        legacySrc: mData.image || '',
-        isMonth: true,
-        clearLegacy: () => { delete mData.image; },
-        saveLegacy: () => {
-            try {
-                localStorage.setItem('lifequest-user-months-v1', JSON.stringify(savedAnnual));
-            } catch {}
-        }
-    };
+// Older installations can have a single picture in addition to the gallery.
+async function readPointGallery(spec) {
+  const primary = spec.primaryKey && await lqPhotoOp(spec.db, spec.store, 'get', spec.primaryKey);
+  const gallery = await lqGalleryExtras(spec.db, spec.store, spec.prefix);
+  if (primary instanceof Blob) {
+    gallery.unshift({ key: spec.primaryKey, src: URL.createObjectURL(primary) });
+  } else if (spec.legacySrc) {
+    gallery.unshift({ key: null, src: spec.legacySrc, legacy: true });
+  }
+  return gallery;
 }
 
-async function readCurrentPointGallery(spec) {
-    const gallery = [];
-    let primaryFound = false;
-
-    if (spec.primaryKey) {
-        const blob = await lqPhotoOp(spec.db, spec.store, 'get', spec.primaryKey);
-        if (blob instanceof Blob) {
-            gallery.push({
-                key: spec.primaryKey,
-                src: URL.createObjectURL(blob),
-                legacy: false,
-                primary: true
-            });
-            primaryFound = true;
-        }
-    }
-
-    // Existing single photo becomes the first photo when there is no
-    // newer primary key stored in IndexedDB.
-    if (!primaryFound && spec.legacySrc) {
-        gallery.push({
-            key: null,
-            src: spec.legacySrc,
-            legacy: true,
-            primary: true
-        });
-    }
-
-    gallery.push(...await lqGalleryExtras(spec.db, spec.store, spec.prefix));
-    return gallery;
+async function addPointPhotos(spec, files, count) {
+  const { added } = await lqAddGalleryFiles(spec.db, spec.store, spec.prefix, files, count);
+  if (added) spec.updateCount?.(count + added);
+  return added;
 }
 
-function renderMainPointGallery() {
-    const entry = mainPointGallery[mainPointPhotoIndex];
-
-    const nav = $('point-gallery-nav');
-    const previous = $('point-photo-prev');
-    const next = $('point-photo-next');
-    const count = $('point-photo-count');
-
-    if (!entry) {
-        updateImageUI('');
-
-        if (nav) nav.hidden = true;
-        return;
-    }
-
-    updateImageUI(entry.src);
-
-    if (nav) nav.hidden = false;
-
-    if (count) {
-        count.textContent =
-            `${mainPointPhotoIndex + 1} / ${mainPointGallery.length}`;
-    }
-
-    if (previous) {
-        previous.hidden = mainPointGallery.length < 2;
-    }
-
-    if (next) {
-        next.hidden = mainPointGallery.length < 2;
-    }
+async function deletePointPhoto(spec, entry, count) {
+  if (entry.legacy) spec.clearLegacy();
+  else await lqPhotoOp(spec.db, spec.store, 'delete', entry.key);
+  spec.updateCount?.(count - 1);
 }
-
-async function refreshMainPointGallery(preferredIndex = 0) {
-    const token = ++mainPointGalleryToken;
-
-    releaseMainPointGallery(mainPointGallery);
-
-    mainPointGallery = [];
-    mainPointPhotoIndex = 0;
-
-    renderMainPointGallery();
-
-    let gallery = [];
-    const spec = currentPointGallerySpec();
-    mainPointGallerySpec = spec;
-
-    try {
-        gallery = await readCurrentPointGallery(spec);
-    } catch (error) {
-        console.error('Could not load milestone photos:', error);
-    }
-
-    if (token !== mainPointGalleryToken) {
-        releaseMainPointGallery(gallery);
-        return;
-    }
-
-    mainPointGallery = gallery;
-
-    mainPointPhotoIndex = gallery.length
-        ? Math.max(0, Math.min(preferredIndex, gallery.length - 1))
-        : 0;
-
-    renderMainPointGallery();
-}
-
 
 function getMonthChapterName(year, mIdx) {
   let mData = getMonthStorage(year, mIdx);
@@ -660,82 +450,25 @@ function getWeekImage(year, mIdx, wNum) {
   return (wData && wData.image) || '';
 }
 
-function compressAndSaveImage(file, callback) {
-  if (!file || !file.type.startsWith('image/')) {
-    toast('Please select a valid image file');
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      let maxW = 1800, maxH = 1800;
-      let w = img.width, h = img.height;
-      if (w > maxW || h > maxH) {
-        if (w > h) {
-          h = Math.round(h * (maxW / w));
-          w = maxW;
-        } else {
-          w = Math.round(w * (maxH / h));
-          h = maxH;
-        }
-      }
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx2 = c.getContext('2d');
-      ctx2.drawImage(img, 0, 0, w, h);
-      const dataUrl = c.toDataURL('image/jpeg', 0.92);
-      callback(dataUrl);
-    };
-    img.onerror = () => toast('Failed to process image');
-    img.src = e.target.result;
-  };
-  reader.onerror = () => toast('Error reading file');
-  reader.readAsDataURL(file);
-}
-
-function setImageForCurrentPoint(dataUrl) {
-  if (isYearTarget()) {
-    yearData[selectedYearIdx].image = dataUrl;
-  } else if (selectedWeekNode) {
-    let wData = getWeekStorage(selectedYear, selectedWeekNode.mIndex, selectedWeekNode.weekNum);
-    wData.image = dataUrl;
-  } else {
-    let mData = getMonthStorage(selectedYear, selectedMonthIdx);
-    mData.image = dataUrl;
-  }
-  saveCurrent();
-  renderNav();
-  refreshMainPointGallery(0);
-  }
-
-function updateImageUI(imgUrl) {
-  if (imgUrl) {
-    $('point-img-element').src = imgUrl;
-    $('img-preview-box').style.display = 'block';
-    $('img-status-tag').textContent = 'Image Attached';
-    $('img-status-tag').classList.add('has-img');
-  } else {
-    $('point-img-element').src = '';
-    $('img-preview-box').style.display = 'none';
-    $('img-status-tag').textContent = 'No image';
-    $('img-status-tag').classList.remove('has-img');
-  }
-}
-
-function saveCurrent() {
+// Delete a group of galleries in a single transaction without reading each
+// image into memory. All specs passed together share a database and store.
+async function removeGalleries(specs) {
+  const {db, store} = specs[0];
+  const connection = await lqOpenPhotoStore(db, store);
   try {
-    if (isYearTarget()) {
-      persistYearRoadmap();
-    } else {
-      localStorage.setItem('lifequest-user-months-v1', JSON.stringify(savedAnnual));
-      localStorage.setItem('lifequest-user-weeks-v1', JSON.stringify(savedWeeks));
-    }
-  } catch {
-    $('save-note').textContent = 'Storage unavailable — changes last for this visit.';
+    await new Promise((resolve, reject) => {
+      const tx = connection.transaction(store, 'readwrite');
+      const photos = tx.objectStore(store);
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || new Error('Photo deletion cancelled.'));
+      for (const {primaryKey, prefix} of specs) {
+        if (primaryKey) photos.delete(primaryKey);
+        photos.delete(IDBKeyRange.bound(prefix, prefix + '\uffff'));
+      }
+    });
+  } finally {
+    connection.close();
   }
-  renderNav();
 }
 
 // Canvas & Camera
@@ -996,11 +729,18 @@ function drawRoadsideMonth(m, now) {
   ctx.lineWidth = 1;
   ctx.stroke();
 
+  // Keep the month names legible at phone zoom without enlarging the road.
+  if (!worldView && scale < 1) {
+    ctx.translate(x, y);
+    ctx.scale(1 / scale, 1 / scale);
+    ctx.translate(-x, -y);
+  }
+
   // Ground shadow
   ellipse(x, y + 7, 16, 6, '#0c211c88');
 
   // Pill badge dimension (larger, crisper, high visibility)
-  let pw = 34, ph = 16;
+  let pw = 40, ph = 20;
   ctx.beginPath();
   if (ctx.roundRect) {
     ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, 4);
@@ -1014,7 +754,7 @@ function drawRoadsideMonth(m, now) {
   ctx.stroke();
 
   // Text label
-  ctx.font = isNow ? 'bold 9.5px sans-serif' : ((isQuarter || isDone) ? 'bold 9px sans-serif' : '600 8.5px sans-serif');
+  ctx.font = isNow || isQuarter || isDone ? 'bold 11px sans-serif' : '600 10.5px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = isNow ? '#fff0ba' : (isDone ? '#eed189' : (isQuarter ? '#f3dd9f' : '#c8d9c6'));
@@ -1034,7 +774,7 @@ function drawRoadsideMonth(m, now) {
 
     ctx.fillStyle = '#f3d78b';
     ctx.font = 'bold 8.5px sans-serif';
-    ctx.fillText('NOW ✧', x, y - 11);
+    ctx.fillText('NOW ✧', x, y - 15);
   }
 
   ctx.restore();
@@ -1307,11 +1047,6 @@ function drawTerrain(now) {
       drawLandmark(c, i, i === selectedYearIdx, yearData[i].done, String(c.year), dispName, hasImg);
     });
 
-    if (!chapters.length) {
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillStyle = '#f3d78b';
-      ctx.fillText('ADD A YEAR TO BEGIN', 480, H / 2);
-    }
   } else {
     // 44 Week Stepping Stones
     weekStones.forEach(w => drawWeekStone(w, now));
@@ -1349,264 +1084,155 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas);
 
-// Navigation UI rendering
-function renderNav() {
-  $('chapters').innerHTML = '';
-  if (currentMode === 'years') {
-    chapters.forEach((c, i) => {
-      let b = document.createElement('button');
-      b.className = 'chapter' + (i === selectedYearIdx ? ' active' : '');
-      const number = document.createElement('span');
-      number.className = 'num';
-      number.textContent = yearData[i].done ? '✓' : String(i + 1).padStart(2, '0');
-      const label = document.createElement('span');
-      const year = document.createElement('small');
-      year.textContent = c.year;
-      const name = document.createElement('strong');
-      name.textContent = getYearChapterName(i);
-      label.append(year, name);
-      b.append(number, label);
-      b.onclick = () => selectYearChapter(i, true);
-
-      const row = document.createElement('div');
-      row.className = 'chapter-row';
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'chapter-delete';
-      remove.textContent = 'Delete';
-      remove.setAttribute('aria-label', `Delete year ${c.year}`);
-      remove.title = `Delete year ${c.year}`;
-      remove.onclick = event => {
-        event.stopPropagation();
-        deleteRoadmapYear(i);
-      };
-      row.append(b, remove);
-      $('chapters').appendChild(row);
-    });
-    const yearDone = yearData.filter(d => d.done).length;
-    const monthDone = chapters.reduce((count, chapter) => count + MONTH_FULL.reduce(
-      (done, _, month) => done + (savedAnnual[`${chapter.year}_${month}`]?.done ? 1 : 0), 0
-    ), 0);
-    const total = chapters.length * (MONTH_FULL.length + 1);
-    const done = yearDone + monthDone;
-    $('count').textContent = `${done} / ${total}`;
-    $('bar').style.width = (total ? done / total * 100 : 0) + '%';
-  } else {
-    monthChapters.forEach((c, i) => {
-      let mData = getMonthStorage(selectedYear, i);
-      let isSel = (!selectedWeekNode && i === selectedMonthIdx);
-      let b = document.createElement('button');
-      b.className = 'chapter' + (isSel ? ' active' : '');
-      b.innerHTML = `<span class="num">${mData.done ? '✓' : String(i + 1).padStart(2, '0')}</span><span><small>MONTH ${i + 1}</small><strong>${c.name}</strong></span>`;
-      b.onclick = () => selectMonthChapter(i, true);
-      $('chapters').appendChild(b);
-    });
-    let n = monthChapters.filter((c, i) => getMonthStorage(selectedYear, i).done).length;
-    $('count').textContent = n + ' / 12';
-    $('bar').style.width = (n / 12 * 100) + '%';
+// Only authored quests contribute to the percentage. Stop flags are independent
+// so checking off a day cannot double-count its finished quests.
+function renderProgress() {
+  const groups = [
+    ['year', yearData],
+    ['month', Object.values(savedAnnual)],
+    ['week', []],
+    ['day', []]
+  ];
+  for (const [id, record] of Object.entries(hierarchyState)) {
+    if (id.startsWith('week:')) groups[2][1].push(record);
+    if (id.startsWith('day:')) groups[3][1].push(record);
   }
+  let done = 0, total = 0;
+  const stops = [];
+  for (const [unit, records] of groups) {
+    const counts = planProgress(records);
+    done += counts.done;
+    total += counts.total;
+    if (counts.achieved) stops.push(`${counts.achieved} ${unit}${counts.achieved === 1 ? '' : 's'}`);
+  }
+  const percent = total ? Math.round(100 * done / total) : 0;
+  $('count').textContent = total
+    ? `${done} of ${total} quest${total === 1 ? '' : 's'} complete`
+    : 'No quests yet';
+  $('percent').textContent = total ? `${percent}%` : '';
+  $('progress-track').hidden = !total;
+  $('bar').style.width = percent + '%';
+  $('achieved').hidden = !stops.length;
+  $('achieved').textContent = 'Completed · ' + stops.join(' · ');
 }
 
-function renderTasks(tasks) {
-  $('tasks').innerHTML = '';
-  tasks.forEach((t, i) => {
-    let row = document.createElement('div');
-    row.className = 'task';
-    let cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = t.done;
-    cb.setAttribute('aria-label', 'Complete quest ' + (i + 1));
-    cb.onchange = () => {
-      t.done = cb.checked;
-      saveCurrent();
-      renderNav();
+const yearMenu = $('year-menu');
+let menuYear;
+function openYearMenu(button, year) {
+  if (yearMenu.matches(':popover-open')) {
+    yearMenu.hidePopover();
+    if (menuYear === year) return;
+  }
+  menuYear = year;
+  $('year-edit').textContent = `Edit ${year}`;
+  $('year-delete').textContent = `Delete ${year}`;
+  yearMenu.showPopover();
+  const trigger = button.getBoundingClientRect();
+  const { width, height } = yearMenu.getBoundingClientRect();
+  const top = trigger.bottom + 6 + height > innerHeight ? trigger.top - height - 6 : trigger.bottom + 6;
+  yearMenu.style.top = Math.max(6, top) + 'px';
+  yearMenu.style.left = Math.max(6, Math.min(trigger.right - width, innerWidth - width - 6)) + 'px';
+  button.setAttribute('aria-expanded', 'true');
+  $('year-edit').focus();
+}
+yearMenu.addEventListener('beforetoggle', event => {
+  if (event.newState === 'closed') {
+    const trigger = $('chapters').querySelector('[aria-expanded="true"]');
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (yearMenu.contains(document.activeElement)) trigger?.focus({preventScroll:true});
+  }
+});
+$('year-edit').onclick = () => {
+  yearMenu.hidePopover();
+  selectRoadmapYear(menuYear);
+  window.LQEditor.year(selectedYearIdx);
+};
+$('year-delete').onclick = () => {
+  yearMenu.hidePopover();
+  deleteRoadmapYear(chapters.findIndex(c => c.year === menuYear));
+};
+
+function renderNav() {
+  const list = $('chapters');
+  list.replaceChildren();
+  chapters.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'chapter-row';
+    const b = document.createElement('button');
+    b.className = 'chapter' + (i === selectedYearIdx ? ' active' : '');
+    const number = document.createElement('span');
+    number.className = 'num';
+    number.textContent = yearData[i].done ? '✓' : String(i + 1).padStart(2, '0');
+    const label = document.createElement('span');
+    const year = document.createElement('small');
+    year.textContent = c.year;
+    const name = document.createElement('strong');
+    name.textContent = getYearChapterName(i);
+    label.append(year, name);
+    b.append(number, label);
+    b.onclick = () => selectYearChapter(i, true);
+
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'year-options';
+    more.textContent = '⋮';
+    more.setAttribute('aria-label', `Options for ${c.year}`);
+    more.setAttribute('aria-controls', 'year-menu');
+    more.setAttribute('aria-expanded', 'false');
+    more.popoverTargetElement = yearMenu;
+    more.onclick = event => {
+      event.preventDefault();
+      openYearMenu(more, c.year);
     };
-    let input = document.createElement('input');
-    input.type = 'text';
-    input.value = t.text;
-    input.setAttribute('aria-label', 'Quest ' + (i + 1));
-    input.oninput = () => {
-      t.text = input.value;
-      saveCurrent();
-    };
-    let del = document.createElement('button');
-    del.className = 'delete';
-    del.textContent = '×';
-    del.setAttribute('aria-label', 'Remove quest ' + (i + 1));
-    del.onclick = () => {
-      tasks.splice(i, 1);
-      saveCurrent();
-      renderTasks(tasks);
-    };
-    row.append(cb, input, del);
-    $('tasks').appendChild(row);
+    row.append(b, more);
+    list.append(row);
   });
+  renderProgress();
 }
 
-// Select a user-created year.
 function selectYearChapter(i, move = false) {
-  if (!chapters[i] || !yearData[i]) {
-    selectedRoadmapMonth = false;
-    $('detail-eyebrow').textContent = 'YOUR ROADMAP';
-    $('chapter-number').textContent = 'NO YEARS';
-    $('badge').textContent = '—';
-    $('biome').textContent = 'ADD A YEAR TO BEGIN';
-    $('point-name-input').value = '';
-    $('point-title-input').value = '';
-    $('goal').textContent = '';
-    $('maptitle').textContent = 'Your roadmap';
-    $('description').textContent = 'Add a year to create its 12 monthly milestones on this same road.';
-    $('notes').value = '';
-    $('complete').disabled = true;
-    $('add').disabled = true;
-    $('point-name-input').disabled = true;
-    $('point-title-input').disabled = true;
-    $('notes').disabled = true;
-    $('image-file-input').disabled = true;
-    $('toggle-url-btn').disabled = true;
-    $('remove-img-btn').disabled = true;
-    renderTasks([]);
-    updateImageUI('');
+  selectedRoadmapMonth = false;
+  const chapter = chapters[i];
+  if (!chapter) {
+    $('maptitle').textContent = 'Choose Today or add a year';
+    $('location').textContent = '';
     renderNav();
     return;
   }
-
-  selectedRoadmapMonth = false;
-  $('complete').disabled = false;
-  $('add').disabled = false;
-  $('point-name-input').disabled = false;
-  $('point-title-input').disabled = false;
-  $('notes').disabled = false;
-  $('image-file-input').disabled = false;
-  $('toggle-url-btn').disabled = false;
-  $('remove-img-btn').disabled = false;
   selectedYearIdx = i;
-  selectedYear = Number(chapters[i].year);
-  let c = chapters[i];
-  let curData = yearData[i];
-  let name = getYearChapterName(i);
-  let title = getYearChapterTitle(i);
-  let image = getYearChapterImage(i);
-
-  $('detail-eyebrow').textContent = 'MISSION BRIEFING';
-  $('chapter-number').textContent = String(i + 1).padStart(2, '0') + ' / ' + String(chapters.length).padStart(2, '0');
-  $('badge').textContent = c.year;
-  $('biome').textContent = name.toUpperCase();
-  $('point-name-input').value = (curData.customName !== undefined) ? curData.customName : c.name;
-  $('point-title-input').value = (curData.customTitle !== undefined) ? curData.customTitle : c.title;
-  $('goal').textContent = title;
-  $('maptitle').textContent = title || name;
-  $('description').textContent = c.desc;
-  $('location').textContent = 'YEAR ' + c.year + ' · ' + name.toUpperCase();
-  $('notes').value = curData.notes;
-  $('complete').textContent = curData.done ? '✓ Achieved · click to undo' : '⚑ Mark milestone achieved';
-  $('cal-link').style.display = 'none';
-
-  refreshMainPointGallery(0);
-  renderTasks(curData.tasks);
+  selectedYear = Number(chapter.year);
+  $('maptitle').textContent = getYearChapterTitle(i) || getYearChapterName(i);
+  $('location').textContent = 'YEAR ' + selectedYear + ' · ' + getYearChapterName(i).toUpperCase();
   renderNav();
-
   if (move) {
     worldView = false;
-    player.x = c.x;
-    player.y = c.y + 70;
-    targetCamX = c.x;
-    targetCamY = c.y;
+    player.x = chapter.x;
+    player.y = chapter.y + 70;
+    targetCamX = chapter.x;
+    targetCamY = chapter.y;
     clampCam();
     followingPlayer = true;
     updateViewButton();
   }
 }
 
-// Select a month stop on the main roadmap.
 function selectMonthChapter(i, move = false) {
-  selectedRoadmapMonth = currentMode === 'years';
+  selectedRoadmapMonth = true;
   selectedMonthIdx = i;
-  selectedWeekNode = null;
-  let c = monthChapters[i];
-  let curData = getMonthStorage(selectedYear, i);
-  let name = getMonthChapterName(selectedYear, i);
-  let title = getMonthChapterTitle(selectedYear, i);
-  let image = getMonthChapterImage(selectedYear, i);
-
-  $('detail-eyebrow').textContent = 'MONTHLY BRIEFING';
-  $('chapter-number').textContent = String(i + 1).padStart(2, '0') + ' / 12';
-  $('badge').textContent = selectedYear + ' · ' + name.toUpperCase();
-  $('biome').textContent = c.place.toUpperCase();
-  $('point-name-input').value = (curData.customName !== undefined) ? curData.customName : c.name;
-  $('point-title-input').value = (curData.customTitle !== undefined) ? curData.customTitle : c.title;
-  $('goal').textContent = title;
-  $('maptitle').textContent = name + ' · ' + title;
-  $('description').textContent = c.desc;
-  $('location').textContent = 'MONTH ' + String(i + 1).padStart(2, '0') + ' · ' + name.toUpperCase();
-  $('notes').value = curData.notes;
-  $('complete').textContent = curData.done ? '✓ Month achieved · click to undo' : '⚑ Mark month achieved';
-
-  let mm = String(i + 1).padStart(2, '0');
-  $('cal-link').style.display = 'flex';
-  $('cal-link').href = 'https://calendar.google.com/calendar/r/month/' + selectedYear + '/' + mm + '/01';
-  $('cal-link-text').textContent = 'Open ' + name + ' ' + selectedYear + ' in Google Calendar ↗';
-
-  refreshMainPointGallery(0);
-  renderTasks(curData.tasks);
+  const name = getMonthChapterName(selectedYear, i);
+  const title = getMonthChapterTitle(selectedYear, i);
+  $('maptitle').textContent = title ? name + ' · ' + title : name + ' ' + selectedYear;
+  $('location').textContent = name.toUpperCase() + ' ' + selectedYear;
   renderNav();
-
   if (move) {
+    const month = monthMarkers.find(m => m.year === selectedYear && m.mIndex === i);
+    if (!month) return;
+    player.x = month.roadX;
+    player.y = month.roadY + 60;
     worldView = false;
-    player.x = c.x;
-    player.y = c.y + 70;
-    targetCamX = c.x;
-    targetCamY = c.y;
-    clampCam();
     followingPlayer = true;
     updateViewButton();
   }
-}
-
-// Select a week from the current month.
-function selectWeekNode(w) {
-  selectedWeekNode = w;
-  selectedMonthIdx = w.mIndex;
-  let m = monthChapters[w.mIndex];
-  let curData = getWeekStorage(selectedYear, w.mIndex, w.weekNum);
-  let defaultName = w.monthName + ' Week ' + w.weekNum;
-  let name = (curData.customName !== undefined) ? curData.customName : defaultName;
-  let title = getWeekTitle(selectedYear, w.mIndex, w.weekNum);
-  let image = getWeekImage(selectedYear, w.mIndex, w.weekNum);
-
-  $('detail-eyebrow').textContent = 'WEEKLY HOP SPRINT';
-  $('chapter-number').textContent = 'WEEK 0' + w.weekNum + ' / 04';
-  $('badge').textContent = 'WEEK 0' + w.weekNum;
-  $('biome').textContent = w.monthName.toUpperCase() + ' · WEEK 0' + w.weekNum + ' SPRINT';
-  $('point-name-input').value = name;
-  $('point-title-input').value = (curData.customTitle !== undefined) ? curData.customTitle : title;
-  $('goal').textContent = title;
-  $('maptitle').textContent = w.monthName + ' · ' + title;
-  $('description').textContent = 'Add the objectives you want to focus on this week.';
-  $('location').textContent = w.monthName.toUpperCase() + ' · WEEK 0' + w.weekNum;
-  $('notes').value = curData.notes;
-  $('complete').textContent = curData.done ? '✓ Week completed · click to undo' : '⚑ Mark week completed';
-
-  let mm = String(w.mIndex + 1).padStart(2, '0');
-  $('cal-link').style.display = 'flex';
-  $('cal-link').href = 'https://calendar.google.com/calendar/r/month/' + selectedYear + '/' + mm + '/01';
-  $('cal-link-text').textContent = 'Open ' + w.monthName + ' ' + selectedYear + ' in Google Calendar ↗';
-
-  refreshMainPointGallery(0);
-  renderTasks(curData.tasks);
-  renderNav();
-
-  // Hop avatar to stepping stone!
-  worldView = false;
-  player.x = w.x;
-  player.y = w.y;
-  targetCamX = w.x;
-  targetCamY = w.y;
-  clampCam();
-  followingPlayer = true;
-  updateViewButton();
-
-  toast('Hopped to ' + w.monthName + ' Week ' + w.weekNum + '!');
 }
 
 // The year and month markers share one roadmap.
@@ -1648,10 +1274,10 @@ function addRoadmapYear(details) {
     x: 480, y: 0, type: 'camp'
   };
   const records = chapters.map((item, index) => ({ chapter: item, data: yearData[index] }));
-  records.push({ chapter, data: {
-    tasks: Array.isArray(details.tasks) ? details.tasks : [], notes: '',
-    done: Boolean(details.done), hasGalleryPhotos: Boolean(details.hasGalleryPhotos)
-  } });
+  records.push({ chapter, data: preparePlan({
+    tasks: details.tasks, notes: '', done: Boolean(details.done),
+    hasGalleryPhotos: Boolean(details.hasGalleryPhotos)
+  }) });
   records.sort((a, b) => Number(a.chapter.year) - Number(b.chapter.year));
   chapters.splice(0, chapters.length, ...records.map(record => record.chapter));
   yearData.splice(0, yearData.length, ...records.map(record => record.data));
@@ -1674,59 +1300,56 @@ async function deleteRoadmapYear(index) {
   const chapter = chapters[index];
   if (!chapter) return;
   const year = Number(chapter.year);
-  const photoPrefix = yearPhotoPrefix(index);
   if (!confirm(`Delete ${year} and its month, week, day plans, and photos? This cannot be undone.`)) return;
 
-  let hierarchyState = {};
-  try { hierarchyState = JSON.parse(localStorage.getItem('lifequest-user-hierarchy-v1') || '{}'); } catch {}
-  const hierarchyIDs = Object.keys(hierarchyState).filter(key =>
-    key.startsWith(`week:${year}-`) || key.startsWith(`day:${year}-`)
-  );
-  const nestedGoalIDs = hierarchyIDs.flatMap(key =>
-    (Array.isArray(hierarchyState[key]?.milestones) ? hierarchyState[key].milestones : [])
-      .map(milestone => milestone?.id).filter(Boolean)
-  );
-  hierarchyIDs.forEach(key => delete hierarchyState[key]);
+  const galleries = [yearGallerySpec(index)];
+  // A photo-only day or week may have no corresponding saved plan.
+  for (const level of ['day', 'week']) {
+    const prefix = `${level}:${year}-`;
+    galleries.push({prefix}, {prefix:'gallery:' + prefix});
+  }
+  const monthGalleries = [];
+  const plans = [yearData[index]];
+  for (let month = 0; month < 12; month++) {
+    monthGalleries.push(monthGallerySpec(year, month));
+    plans.push(getMonthStorage(year, month));
+  }
+  for (const [id, plan] of Object.entries(hierarchyState)) {
+    if (!id.startsWith(`week:${year}-`) && !id.startsWith(`day:${year}-`)) continue;
+    plans.push(plan);
+    delete hierarchyState[id];
+  }
+  for (const plan of plans) {
+    for (const task of plan.tasks) {
+      if (task.id) galleries.push(stopGallerySpec('goal:' + task.id));
+    }
+  }
 
   chapters.splice(index, 1);
   yearData.splice(index, 1);
   Object.keys(savedAnnual).forEach(key => { if (key.startsWith(`${year}_`)) delete savedAnnual[key]; });
   Object.keys(savedWeeks).forEach(key => { if (key.startsWith(`${year}_`)) delete savedWeeks[key]; });
-  try {
-    localStorage.setItem('lifequest-user-months-v1', JSON.stringify(savedAnnual));
-    localStorage.setItem('lifequest-user-weeks-v1', JSON.stringify(savedWeeks));
-    localStorage.setItem('lifequest-user-hierarchy-v1', JSON.stringify(hierarchyState));
-    const photos = await yearPhotoOp('list', photoPrefix);
-    for (const photo of photos) await yearPhotoOp('delete', photo.key);
-    for (const id of hierarchyIDs) {
-      await lqPhotoOp('lifequest-hierarchy-photos-v1', 'photos', 'delete', id);
-      const extras = await lqPhotoOp('lifequest-hierarchy-photos-v1', 'photos', 'list', `gallery:${id}:`);
-      for (const photo of extras) await lqPhotoOp('lifequest-hierarchy-photos-v1', 'photos', 'delete', photo.key);
-    }
-    for (const id of nestedGoalIDs) {
-      await lqPhotoOp('lifequest-hierarchy-photos-v1', 'photos', 'delete', `goal:${id}`);
-      const extras = await lqPhotoOp('lifequest-hierarchy-photos-v1', 'photos', 'list', `gallery:goal:${id}:`);
-      for (const photo of extras) await lqPhotoOp('lifequest-hierarchy-photos-v1', 'photos', 'delete', photo.key);
-    }
-    for (let month = 0; month < 12; month++) {
-      const id = `${year}_${month}`;
-      await lqPhotoOp('lifequest-month-vision-images', 'images', 'delete', id);
-      const extras = await lqPhotoOp('lifequest-month-vision-images', 'images', 'list', `gallery:${id}:`);
-      for (const photo of extras) await lqPhotoOp('lifequest-month-vision-images', 'images', 'delete', photo.key);
-    }
-  } catch (error) {
-    console.warn(`Some stored data for ${year} could not be removed.`, error);
-  }
+  const saved = savePlans(MONTH_STORAGE, savedAnnual) &&
+    savePlans('lifequest-user-weeks-v1', savedWeeks) &&
+    savePlans(HIERARCHY_STORAGE, hierarchyState) && persistYearRoadmap();
 
   selectedYearIdx = Math.max(0, Math.min(index, chapters.length - 1));
   selectedYear = chapters[selectedYearIdx]?.year || new Date().getFullYear();
   selectedRoadmapMonth = false;
   refreshYearOptions();
   rebuildRoadmapLayout();
-  persistYearRoadmap();
   selectYearChapter(selectedYearIdx, true);
-  renderNav();
   window.dispatchEvent(new Event('lifequest:roadmap-change'));
+  if (!saved) {
+    toast('Could not save deletion. Check browser storage.');
+    return;
+  }
+  try {
+    await Promise.all([removeGalleries(galleries), removeGalleries(monthGalleries)]);
+  } catch (error) {
+    console.warn('Some stored photos could not be removed.', error);
+    toast('Some photos could not be removed.');
+  }
 }
 
 function selectRoadmapYear(year) {
@@ -1753,59 +1376,6 @@ window.LQRoadmap = {
   get lastYear() { return chapters.length ? Number(chapters[chapters.length - 1].year) : null; },
   get hasYears() { return chapters.length > 0; }
 };
-// Notes & Tasks Actions
-$('notes').oninput = () => {
-  if (isYearTarget()) {
-    yearData[selectedYearIdx].notes = $('notes').value;
-  } else if (selectedWeekNode) {
-    let wData = getWeekStorage(selectedYear, selectedWeekNode.mIndex, selectedWeekNode.weekNum);
-    wData.notes = $('notes').value;
-  } else {
-    let mData = getMonthStorage(selectedYear, selectedMonthIdx);
-    mData.notes = $('notes').value;
-  }
-  saveCurrent();
-};
-
-$('add').onclick = () => {
-  if (isYearTarget()) {
-    yearData[selectedYearIdx].tasks.push({ text: 'My next step', done: false });
-    renderTasks(yearData[selectedYearIdx].tasks);
-  } else if (selectedWeekNode) {
-    let wData = getWeekStorage(selectedYear, selectedWeekNode.mIndex, selectedWeekNode.weekNum);
-    wData.tasks.push({ text: `Week ${selectedWeekNode.weekNum} task`, done: false });
-    renderTasks(wData.tasks);
-  } else {
-    let mData = getMonthStorage(selectedYear, selectedMonthIdx);
-    mData.tasks.push({ text: 'My next monthly step', done: false });
-    renderTasks(mData.tasks);
-  }
-  saveCurrent();
-  let lastInp = $('tasks').lastChild && $('tasks').lastChild.querySelector('input[type=text]');
-  if (lastInp) lastInp.focus();
-};
-
-$('complete').onclick = () => {
-  if (isYearTarget()) {
-    yearData[selectedYearIdx].done = !yearData[selectedYearIdx].done;
-    saveCurrent();
-    selectYearChapter(selectedYearIdx);
-    toast(yearData[selectedYearIdx].done ? 'Achievement unlocked! Milestone achieved.' : 'Milestone reopened.');
-  } else if (selectedWeekNode) {
-    let wData = getWeekStorage(selectedYear, selectedWeekNode.mIndex, selectedWeekNode.weekNum);
-    wData.done = !wData.done;
-    saveCurrent();
-    selectWeekNode(selectedWeekNode);
-    toast(wData.done ? 'Week completed! Great momentum.' : 'Week reopened.');
-  } else {
-    let mData = getMonthStorage(selectedYear, selectedMonthIdx);
-    mData.done = !mData.done;
-    saveCurrent();
-    selectMonthChapter(selectedMonthIdx);
-    toast(mData.done ? 'Month achieved! Outstanding progress.' : 'Month reopened.');
-  }
-};
-
 function toast(s) {
   $('toast').textContent = s;
   $('toast').style.display = 'block';
@@ -1814,192 +1384,23 @@ function toast(s) {
 }
 
 
-// Live Editing of Milestone Names & Objectives
-$('point-name-input').oninput = () => {
-  let val = $('point-name-input').value;
-  if (isYearTarget()) {
-    yearData[selectedYearIdx].customName = val;
-    let effective = val.trim() || chapters[selectedYearIdx].name;
-    $('biome').textContent = effective.toUpperCase();
-    $('location').textContent = 'CHAPTER ' + String(selectedYearIdx + 1).padStart(2, '0') + ' · ' + effective.toUpperCase();
-  } else if (selectedWeekNode) {
-    let wData = getWeekStorage(selectedYear, selectedWeekNode.mIndex, selectedWeekNode.weekNum);
-    wData.customName = val;
-    let effective = val.trim() || (selectedWeekNode.monthName + ' Week ' + selectedWeekNode.weekNum);
-    $('location').textContent = effective.toUpperCase();
-  } else {
-    let mData = getMonthStorage(selectedYear, selectedMonthIdx);
-    mData.customName = val;
-    let effective = val.trim() || monthChapters[selectedMonthIdx].name;
-    $('location').textContent = 'MONTH ' + String(selectedMonthIdx + 1).padStart(2, '0') + ' · ' + effective.toUpperCase();
-    let mm = String(selectedMonthIdx + 1).padStart(2, '0');
-    $('cal-link-text').textContent = 'Open ' + effective + ' ' + selectedYear + ' in Google Calendar ↗';
-  }
-  saveCurrent();
-  renderNav();
-};
-
-$('point-title-input').oninput = () => {
-  let val = $('point-title-input').value;
-  if (isYearTarget()) {
-    yearData[selectedYearIdx].customTitle = val;
-    let effective = val.trim() || chapters[selectedYearIdx].title || getYearChapterName(selectedYearIdx);
-    $('goal').textContent = effective;
-    $('maptitle').textContent = effective;
-  } else if (selectedWeekNode) {
-    let wData = getWeekStorage(selectedYear, selectedWeekNode.mIndex, selectedWeekNode.weekNum);
-    wData.customTitle = val;
-    let effective = val.trim() || ('Week ' + selectedWeekNode.weekNum);
-    $('goal').textContent = effective;
-    $('maptitle').textContent = selectedWeekNode.monthName + ' · ' + effective;
-  } else {
-    let mData = getMonthStorage(selectedYear, selectedMonthIdx);
-    mData.customTitle = val;
-    let effective = val.trim() || monthChapters[selectedMonthIdx].title;
-    let mName = getMonthChapterName(selectedYear, selectedMonthIdx);
-    $('goal').textContent = effective;
-    $('maptitle').textContent = mName + ' · ' + effective;
-  }
-  saveCurrent();
-};
-
-// Vision Image Handlers
-// Multiple photo upload handler (years, months, weeks and days)
-$('image-file-input').onchange = async e => {
-    const files = Array.from(e.target.files || []);
-
-    e.target.value = '';
-
-    if (!files.length) return;
-
-    try {
-        if (isYearTarget()) {
-            const added = await addYearGalleryFiles(selectedYearIdx, files);
-            if (added) {
-                toast(`${added} photo(s) added successfully!`);
-                await refreshMainPointGallery(mainPointGallery.length);
-            }
-            return;
-        }
-
-        const spec = mainPointGallerySpec || currentPointGallerySpec();
-        const result = await lqAddGalleryFiles(
-            spec.db,
-            spec.store,
-            spec.prefix,
-            files,
-            mainPointGallery.length
-        );
-
-        if (result.added) {
-            toast(`${result.added} photo(s) added successfully!`);
-            if (spec.saveLegacy) spec.saveLegacy();
-            await refreshMainPointGallery(mainPointGallery.length);
-        }
-    } catch (error) {
-        alert('Could not upload photos: ' + error.message);
-    }
-};
-
-$('toggle-url-btn').onclick = () => {
-  let open = $('url-drawer').style.display !== 'none';
-  $('url-drawer').style.display = open ? 'none' : 'block';
-  if (!open) {
-    $('img-url-input').value = '';
-    $('img-url-input').focus();
-  }
-};
-
-$('save-url-btn').onclick = () => {
-  let url = $('img-url-input').value.trim();
-  if (!url) {
-    toast('Please enter an image link');
-    return;
-  }
-  setImageForCurrentPoint(url);
-  $('url-drawer').style.display = 'none';
-  toast('Vision image link applied!');
-};
-
-$('cancel-url-btn').onclick = () => {
-  $('url-drawer').style.display = 'none';
-};
-
-$('remove-img-btn').onclick = async () => {
-    const entry = mainPointGallery[mainPointPhotoIndex];
-
-    if (!entry) return;
-
-    if (!confirm('Delete this photo?')) return;
-
-    try {
-        const oldIndex = mainPointPhotoIndex;
-
-        if (isYearTarget()) {
-            await deleteYearGalleryEntry(selectedYearIdx, entry);
-        } else {
-            const spec = mainPointGallerySpec || currentPointGallerySpec();
-
-            if (entry.legacy) {
-                spec.clearLegacy();
-            } else if (entry.key) {
-                await lqPhotoOp(spec.db, spec.store, 'delete', entry.key);
-            }
-
-            if (spec.saveLegacy) spec.saveLegacy();
-        }
-
-        await refreshMainPointGallery(
-            Math.max(0, oldIndex - 1)
-        );
-
-        toast('Photo deleted successfully!');
-
-    } catch (error) {
-        alert('Could not delete photo: ' + error.message);
-    }
-};
-
-// Previous photo
-$('point-photo-prev').onclick = () => {
-    if (mainPointGallery.length < 2) return;
-
-    mainPointPhotoIndex =
-        (mainPointPhotoIndex - 1 + mainPointGallery.length)
-        % mainPointGallery.length;
-
-    renderMainPointGallery();
-};
-
-// Next photo
-$('point-photo-next').onclick = () => {
-    if (mainPointGallery.length < 2) return;
-
-    mainPointPhotoIndex =
-        (mainPointPhotoIndex + 1)
-        % mainPointGallery.length;
-
-    renderMainPointGallery();
-};
-
-$('view-full-img-btn').onclick = $('point-img-element').onclick = () => {
-  let src = $('point-img-element').src;
-  if (!src) return;
-  $('modal-img-display').src = src;
-  $('image-modal').showModal();
-};
-
-$('close-image-modal').onclick = () => $('image-modal').close();
-$('image-modal').onclick = e => {
-  if (e.target === $('image-modal')) $('image-modal').close();
-};
+// This introduction belongs to the current browser, not a cloud backup.
+try {
+  const key = 'lq-welcome-seen-v1';
+  $('welcome').hidden = localStorage.getItem(key) === 'true';
+  localStorage.setItem(key, 'true');
+} catch {
+  $('welcome').hidden = chapters.length > 0;
+}
+$('dismiss-welcome').onclick = () => { $('welcome').hidden = true; };
+window.addEventListener('lifequest:roadmap-change', () => { $('welcome').hidden = true; });
 
 // Help & Controls
 $('help').onclick = () => $('help-dialog').showModal();
 $('close-help').onclick = $('start').onclick = () => $('help-dialog').close();
 
 function updateViewButton() {
-  $('overview').innerHTML = worldView ? 'âŒ– <span>Follow player</span>' : 'âŒ– <span>World view</span>';
+  $('overview').innerHTML = worldView ? '⌖ <span>Follow player</span>' : '⌖ <span>World view</span>';
 }
 $('overview').onclick = () => {
   worldView = !worldView;
@@ -2027,6 +1428,12 @@ $('recenter').onclick = () => {
 
 function typing(e) {
   return /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('help-dialog').open;
+}
+
+// Keep a comfortable touch target even when the map is scaled down on a phone.
+function monthAt(x, y) {
+  const radius = Math.min(64, Math.max(22, 22 / scale));
+  return monthMarkers.find(m => Math.hypot(x - m.x, y - m.y) <= radius);
 }
 
 // Touch & Drag-to-Navigate Map
@@ -2065,7 +1472,7 @@ canvas.onpointermove = e => {
     let overItem = false;
     if (currentMode === 'years') {
       let overLandmark = chapters.some(c => Math.hypot(wx - c.x, (wy - c.y + 15) * .8) < 115);
-      let overMonth = monthMarkers.some(m => Math.hypot(wx - m.x, wy - m.y) < 18);
+      let overMonth = monthAt(wx, wy);
       overItem = overLandmark || overMonth;
     } else {
       let overM = monthChapters.some(c => Math.hypot(wx - c.x, (wy - c.y + 15) * .8) < 115);
@@ -2090,7 +1497,7 @@ canvas.onpointerup = canvas.onpointercancel = e => {
     canvas.style.cursor = 'grab';
 
     // Ignore dragging, handle only clicks
-    if (dragDistance > 6) return;
+    if (e.type === 'pointercancel' || dragDistance > 6) return;
 
     const rect = canvas.getBoundingClientRect();
 
@@ -2099,30 +1506,9 @@ canvas.onpointerup = canvas.onpointercancel = e => {
 
     if (currentMode === 'years') {
 
-        // Click a month marker to open Google Calendar
-        const clickedMonth = monthMarkers.find(m =>
-            Math.hypot(x - m.x, y - m.y) < 22
-        );
-
+        const clickedMonth = monthAt(x, y);
         if (clickedMonth) {
-
-            player.x = clickedMonth.roadX;
-            player.y = clickedMonth.roadY;
-
-            targetCamX = clickedMonth.roadX;
-            targetCamY = clickedMonth.roadY;
-
-            clampCam();
-            followingPlayer = true;
-            updateViewButton();
-
-            const mm = String(clickedMonth.mIndex + 1).padStart(2, '0');
-
-            const url = 'https://calendar.google.com/calendar/r/month/' +
-                clickedMonth.year + '/' + mm + '/01';
-
-            window.open(url, '_blank', 'noopener,noreferrer');
-
+            window.LQMonthVisions.openMonth(clickedMonth.year, clickedMonth.mIndex);
             return;
         }
 
@@ -2148,7 +1534,7 @@ canvas.onpointerup = canvas.onpointercancel = e => {
         );
 
         if (nearWeek) {
-            selectWeekNode(nearWeek);
+            window.LQHierarchy.openDays(selectedYear, nearWeek.mIndex, nearWeek.weekNum);
             return;
         }
 
@@ -2158,7 +1544,7 @@ canvas.onpointerup = canvas.onpointercancel = e => {
         );
 
         if (nearMonth >= 0) {
-            selectMonthChapter(nearMonth, true);
+            window.LQMonthVisions.openMonth(selectedYear, nearMonth);
         }
     }
 };
@@ -2323,15 +1709,23 @@ requestAnimationFrame(loop);
 
   // Display the review for the selected date
   function showReview() {
+    if (!dateInput.value) dateInput.value = localDate(new Date());
     const entry = reviews[dateInput.value] || {};
 
     fieldIds.forEach(id => {
       document.getElementById(id).value = entry[id] || '';
     });
 
+    $('review-details').open = false;
+    updateDetailHint(entry);
     status.textContent = reviews[dateInput.value]
       ? 'Review loaded. Changes save automatically.'
       : 'No review for this date yet. Changes save automatically.';
+  }
+
+  function updateDetailHint(entry) {
+    $('review-detail-hint').textContent = fieldIds.slice(1).some(id => entry[id]?.trim())
+      ? '· Saved answers' : '· Optional';
   }
 
   // Automatically save the review
@@ -2354,6 +1748,7 @@ requestAnimationFrame(loop);
         JSON.stringify(reviews)
       );
 
+      updateDetailHint(entry);
       status.textContent = `Saved for ${dateInput.value} ✓`;
     } catch {
       status.textContent =
@@ -2375,13 +1770,13 @@ requestAnimationFrame(loop);
     showReview();
   }
 
-  // Open journal at today's date
-  document.getElementById('review-open')
-    .addEventListener('click', () => {
-      dateInput.value = localDate(new Date());
-      showReview();
-      dialog.showModal();
-    });
+  window.openDailyReview = (date = localDate(new Date())) => {
+    dateInput.value = date;
+    showReview();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
+  $('review-open').onclick = () => window.openDailyReview();
 
   // Close journal
   document.getElementById('review-close')
@@ -2454,216 +1849,24 @@ requestAnimationFrame(loop);
 
 
 
-/* ===== FULL-SCREEN DREAM MODE ===== */
-
-let activeDreamIndex = 0;
-
-const dreamCaptions = {};
-
-
-// Photo gallery state for the full-screen Dream Mode.
-// This is separate from the year Previous / Next controls.
-let dreamGallery = [];
-let dreamPhotoIndex = 0;
-let dreamGalleryToken = 0;
-
-function renderDreamGallery() {
-    const entry = dreamGallery[dreamPhotoIndex];
-    const image = $('dream-photo');
-    const empty = $('dream-empty');
-    const nav = $('dream-photo-nav');
-    const count = $('dream-photo-count');
-    const previous = $('dream-photo-prev');
-    const next = $('dream-photo-next');
-    const dreamStage = document.querySelector('.dream-stage');
-
-    if (!entry) {
-        image.hidden = true;
-        image.removeAttribute('src');
-        empty.hidden = false;
-
-        if (dreamStage) {
-            dreamStage.style.setProperty('--dream-background', 'none');
-        }
-        if (nav) nav.hidden = true;
-        return;
-    }
-
-    image.src = entry.src;
-    image.hidden = false;
-    empty.hidden = true;
-
-    if (dreamStage) {
-        dreamStage.style.setProperty('--dream-background', `url("${entry.src}")`);
-    }
-
-    if (nav) nav.hidden = false;
-
-    if (count) {
-        count.textContent =
-            `${dreamPhotoIndex + 1} / ${dreamGallery.length}`;
-    }
-
-    if (previous) previous.hidden = dreamGallery.length < 2;
-    if (next) next.hidden = dreamGallery.length < 2;
-}
-
-async function refreshDreamGallery(index, preferredIndex = 0) {
-    const token = ++dreamGalleryToken;
-
-    lqReleaseGallery(dreamGallery);
-    dreamGallery = [];
-    dreamPhotoIndex = 0;
-    renderDreamGallery();
-
-    let gallery = [];
-
-    try {
-        gallery = await readYearGallery(index);
-    } catch (error) {
-        console.error('Could not load year photos:', error);
-    }
-
-    if (token !== dreamGalleryToken) {
-        lqReleaseGallery(gallery);
-        return;
-    }
-
-    dreamGallery = gallery;
-    dreamPhotoIndex = gallery.length
-        ? Math.max(0, Math.min(preferredIndex, gallery.length - 1))
-        : 0;
-
-    renderDreamGallery();
-}
-
-// Open a dream in full-screen mode
+// Year landmarks share Dream Mode with the month, week and day maps.
 function openDreamScene(index) {
+  if (!chapters.length) return;
+  const i = (index + chapters.length) % chapters.length;
+  const chapter = chapters[i];
+  if (i !== selectedYearIdx || !isYearTarget()) selectYearChapter(i, true);
 
-    activeDreamIndex = (index + chapters.length) % chapters.length;
-
-    if (currentMode === 'years' &&
-        selectedYearIdx !== activeDreamIndex) {
-        selectYearChapter(activeDreamIndex, true);
+  window.LQDreamGallery.open({
+    level: 'year',
+    period: String(chapter.year),
+    title: getYearChapterName(i),
+    caption: chapter.desc || getYearChapterTitle(i),
+    photos: yearGallerySpec(i),
+    edit: () => window.LQEditor.year(i),
+    move: chapters.length > 1 ? step => openDreamScene(i + step) : null,
+    explore() {
+      selectMonthChapter(0);
+      window.LQHierarchy.openWeeks(chapter.year, 0);
     }
-
-    const milestone = chapters[activeDreamIndex];
-
-    // Update text
-    $('dream-year').textContent = milestone.year;
-
-    $('dream-title').textContent =
-        getYearChapterName(activeDreamIndex);
-
-    $('dream-caption').textContent =
-        dreamCaptions[milestone.year] || milestone.desc || 'Add a description to capture your vision.';
-
-    // Open full-screen dialog
-    if (!$('dream-dialog').open) {
-        $('dream-dialog').showModal();
-    }
-
-    // Load this year's own photo gallery.
-    refreshDreamGallery(activeDreamIndex, 0);
+  });
 }
-
-
-// Close dream
-$('dream-close').onclick = () => {
-    $('dream-dialog').close();
-};
-
-
-// Previous milestone
-$('dream-prev').onclick = () => {
-    openDreamScene(activeDreamIndex - 1);
-};
-
-
-// Next milestone
-$('dream-next').onclick = () => {
-    openDreamScene(activeDreamIndex + 1);
-};
-
-
-// Previous PHOTO inside the currently selected year
-$('dream-photo-prev').onclick = () => {
-    if (dreamGallery.length < 2) return;
-
-    dreamPhotoIndex =
-        (dreamPhotoIndex - 1 + dreamGallery.length)
-        % dreamGallery.length;
-
-    renderDreamGallery();
-};
-
-
-// Next PHOTO inside the currently selected year
-$('dream-photo-next').onclick = () => {
-    if (dreamGallery.length < 2) return;
-
-    dreamPhotoIndex =
-        (dreamPhotoIndex + 1)
-        % dreamGallery.length;
-
-    renderDreamGallery();
-};
-
-
-// Open file picker
-$('dream-add-photo').onclick = () => {
-    $('dream-file').click();
-};
-
-
-// Add multiple photos without replacing the existing ones
-$('dream-file').onchange = async event => {
-
-    const files = Array.from(event.target.files || []);
-
-    event.target.value = '';
-
-    if (!files.length) return;
-
-    const index = activeDreamIndex;
-
-    try {
-        const added = await addYearGalleryFiles(index, files);
-
-        if (added) {
-            toast(`${added} photo(s) added successfully!`);
-            await refreshDreamGallery(index, dreamGallery.length);
-        }
-    } catch (error) {
-        alert('Could not save photos: ' + error.message);
-    }
-};
-
-
-// Delete the photo currently shown in Dream Mode.
-// viewer-layout.js uses this so its Delete button removes one photo only.
-async function deleteCurrentDreamPhoto() {
-    const entry = dreamGallery[dreamPhotoIndex];
-
-    if (!entry) return;
-
-    if (!confirm('Delete this photo?')) return;
-
-    const index = activeDreamIndex;
-    const oldIndex = dreamPhotoIndex;
-
-    try {
-        await deleteYearGalleryEntry(index, entry);
-        await refreshDreamGallery(index, Math.max(0, oldIndex - 1));
-        toast('Photo deleted successfully!');
-    } catch (error) {
-        alert('Could not delete photo: ' + error.message);
-    }
-}
-
-window.LQDreamGallery = {
-    deleteCurrent: deleteCurrentDreamPhoto,
-    refresh: refreshDreamGallery
-};
-
-

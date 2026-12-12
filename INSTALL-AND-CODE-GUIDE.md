@@ -1,36 +1,32 @@
-# Life Quest — Photo deletion, weekly/daily images, popup editor, Supabase Cloud
+# Life Quest — Maps, photos and cloud backup
 
-Based on the last corrected **LifeQuest-Week-Click-Fixed** project. The existing map, calendar links, dreams, milestones, and journal remain intact.
+## Plan your day
 
-## What changed, exactly
+- **Today** opens the editor for the current local date, including from the week and day maps. If the current year is missing, Life Quest adds it to the roadmap.
+- Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and their local photos. The separate Daily Review journal keeps its entries.
+- Tap a map stop and choose **Edit**. Years, months, weeks and days share one editor. Changes save in the browser. Expand **More options** for Google Calendar.
+- Add quests and check them off as you finish. Open **Details** for a description and photos. Earlier extra milestones appear as quests with their original photos.
+- The percentage counts completed quests out of all quests added to the roadmap. Empty calendar periods add nothing to the total. Independently completed years, months, weeks and days appear below it.
+- **Daily Review** opens on today's date from the roadmap or the selected date from a day plan. Write a **Quick review** or expand **Detailed review**. Quick edits keep the other three answers intact.
 
-1. **Delete photo**: `app.js` yearly Dream Mode gets a Delete Photo button from the new `viewer-layout.js`; `month-visions.js` adds `mv-delete` and deletes both IndexedDB and legacy monthly images; `custom-milestones.js` adds `extra-remove-photo`; `hierarchy.js` adds `hq-photo-delete` for week/day and `hq-goal-image-delete` for extra weekly/daily milestones.
-2. **Week/day images**: already supported by the original `hierarchy.js` through `hq-upload-btn`, `hq-upload`, and `photoOp('put', nodes[selected].id, file)`. These files are stored by distinct `week:YYYY-MM-NN` and `day:YYYY-MM-DD` keys. The updated `hierarchy.js` adds a separate `✎` edit button for each week/day beside the list, so a week can be edited without opening its days.
-3. **No right sidebar**: `viewer-layout.js` moves the existing `#hq-panel` into `#hq-editor-dialog`, preserving existing listeners. `hierarchy.css` changes the map layout to two columns and styles the dialog. Use the **Edit week/day** button to change quests, photos, titles, notes, and achievements.
-4. **Private cloud**: `cloud-sync.js` + `cloud-config.js` connect with Supabase Auth, Postgres (`lifequest_snapshots` JSONB) and a **private** Storage bucket (`lifequest-photos`). It saves existing localStorage milestone data and the full-resolution images from the three Life Quest IndexedDB stores. Uses explicit **Save to Cloud** and **Restore from Cloud** controls to avoid silently overwriting devices.
+## Add and view photos
 
-## Install the complete version (recommended)
+1. Select **Sign in** or use **Sign in for photos** inside a vision.
+2. Tap a year, month, week or day on the map. The camera beside a week or day also opens that stop’s gallery.
+3. Choose **Add photos** and select one or more pictures. Each stop holds up to 10 photos. New uploads are saved as JPEG images with a maximum long edge of 1800 pixels.
+4. Use the arrows beside the date to change stops. The arrows below the picture change photos within the current stop. **Delete photo** removes the displayed picture after confirmation.
 
-1. **Back up your current project folder and browser data.** This ZIP includes a full, matched set. Use the same browser / URL to preserve saved data.
-2. Extract ZIP into the existing Life Quest project folder. The filenames must be exactly `index.html`, `style.css`, `app.js`, `custom-milestones.js`, `month-visions.js`, `hierarchy.js`, `hierarchy.css`, `viewer-layout.js`, `cloud-config.js`, `cloud-sync.js`.
-3. `index.html` includes this exact order, at the end before `</body>`:
+Choose **Explore weeks** from a month or **Explore days** from a week. Selecting a week in the list takes you directly to its days. The pencil opens the plan editor. **Month photos** opens the monthly gallery.
 
-```html
-<script src="app.js?v=20261024_04"></script>
-<script src="custom-milestones.js?v=3"></script>
-<script src="month-visions.js?v=1"></script>
-<script src="hierarchy.js?v=3"></script>
-<script src="viewer-layout.js?v=1"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud-config.js"></script>
-<script src="cloud-sync.js?v=1"></script>
-```
+## Run the app
 
-`index.html` also loads `<link rel="stylesheet" href="hierarchy.css?v=3">` in `<head>`.
+Keep the project files together, including `assets/mission-trail.png`. Serve the folder with a static web server or use the existing hosted site. No build step is required. Use the same browser profile and URL to keep access to local data.
 
-4. Open Life Quest and test the original yearly map, **Weeks**, **Days**, and **Edit week/day**. All of these work locally even if you haven't set up the cloud yet.
+Keep the script order in `index.html`. The cloud scripts initialize authentication. `milestone-model.js` normalizes quests and counts completed work. `app.js` supplies the map, local plans and photo storage. `dream-gallery.js` handles the shared viewer and `viewer-layout.js` runs the shared editor. `roadmap-manager.js`, `month-visions.js` and `hierarchy.js` connect the map controls.
 
-## Cloud database setup (required only for Feature 4)
+Planning works locally. Photo controls require a signed-in session. Signing out hides photos and leaves browser copies in place. Use **Save to Cloud** to back up changes.
+
+## Cloud setup for sign-in and backups
 
 1. Create a Supabase project at https://supabase.com/dashboard.
 2. Open Supabase **SQL Editor** and execute **supabase-setup.sql once**. This creates a single per-user snapshot table, enables Row Level Security (RLS), and creates a private photo bucket with access limited to each signed-in user.
@@ -45,21 +41,21 @@ window.LIFEQUEST_CLOUD_CONFIG = {
 
 Never put a Supabase secret key, `service_role` key, or database password in HTML/JS.
 
-4. Open the page. Click **☁ Cloud**, then **Create account** and confirm your email if prompted; **Sign in**; click **Save to Cloud**. On another device, use the same account, then click **Restore from Cloud**.
+4. Open Life Quest and click **Sign in**. Create an account if needed, confirm your email if prompted, and sign in. Open **Cloud** to save or restore your data.
 5. Synchronization is **manual in this version**. Save after changing data; restore on the other device **before editing there** to avoid overwriting newer work. The Restore action is destructive to the local browser's current data, with a confirmation prompt.
 6. Use VS Code Live Server (or a hosted HTTPS page) for reliable cloud usage. **`file:///...` and `http://localhost:5500` are different storage origins:** data saved under one will not be visible under the other. Cloud backup (from the original origin) or exporting browser data is necessary when changing origins.
 7. Large images may exceed your Supabase project's individual upload/bucket limits. The cloud UI reports errors rather than claiming a backup succeeded.
 
-## How to edit code manually instead of replacing files
+## Photo storage
 
-- **`hierarchy.js`:** inside the `hq-photo-actions` HTML, add `<button id="hq-photo-delete" type="button" hidden>🗑 Delete photo</button>` and call `photoOp('delete', nodes[selected].id)` then `loadPhoto()`. Inside the extra milestone editor add a similar goal-image deletion button calling `photoOp('delete', 'goal:'+item.id)`.
-- **`month-visions.js`:** add `<button id="mv-delete">🗑 Delete photo</button>` inside `.mv-actions`; extend `imageDB` with `store.delete(key)`, and delete the old `getMonthStorage(year,month).image` value too.
-- **`custom-milestones.js`:** add `<button id="extra-remove-photo">🗑 Delete photo</button>` beside `#extra-edit`; its handler calls `photoStore('delete',viewingID)` and updates `hasPhoto`.
-- **`viewer-layout.js`:** add as a **new separate script after `hierarchy.js`**, not by replacing `app.js` or `hierarchy.js`. It moves the existing editor panel into a modal and adds the original year's Delete Photo button. CSS overrides are in `hierarchy.css`.
-- **`cloud-sync.js`:** add after the official Supabase CDN script and `cloud-config.js`. Don't instantiate Supabase with a secret key.
+The shared viewer reads the original single photos and the newer galleries. No migration is required.
 
-## Testing / limitations
+| Stop | IndexedDB database and store | Gallery key prefix |
+| --- | --- | --- |
+| Year | `lifequest-hierarchy-photos-v1` / `photos` | `year-gallery:YYYY:` |
+| Month | `lifequest-month-vision-images` / `images` | `gallery:YYYY_M:` (January is 0) |
+| Week | `lifequest-hierarchy-photos-v1` / `photos` | `gallery:week:YYYY-MM-NN:` |
+| Day | `lifequest-hierarchy-photos-v1` / `photos` | `gallery:day:YYYY-MM-DD:` |
+| Quest | `lifequest-hierarchy-photos-v1` / `photos` | `gallery:goal:ID:` |
 
-- All local JavaScript passes `node --check`.
-- Using an isolated Chromium document, verified Year map loads; opening a Week Road; opening the week/day editor; jumping into the Day Road; editing a daily quest; and presence of all photo-delete buttons. No runtime JavaScript errors in this smoke test.
-- The test environment blocked normal local-host/file page navigation, and it cannot connect to your private Supabase project. **Live Supabase authentication, upload/restore, and persistence after a real browser reload need user testing after setup.**
+The weekly number is the calendar row within the selected month. Cloud backup includes the existing IndexedDB stores and Life Quest data in localStorage.

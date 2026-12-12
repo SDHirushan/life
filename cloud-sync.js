@@ -15,11 +15,13 @@
   // index.html adds this class synchronously, before any app script can render
   // a photo from browser storage.
   function setPhotoLock(locked) {
+    const changed = document.documentElement.classList.contains('lq-photos-locked') !== locked;
     document.documentElement.classList.toggle('lq-photos-locked', locked);
+    if (!changed) return;
     if (locked) {
-      document.querySelectorAll('#image-modal, #dream-dialog, #hq-picture-dialog, .mv-dialog')
-        .forEach(dialog => { if (dialog.open) dialog.close(); });
+      document.querySelector('#dream-dialog[open]')?.close();
     }
+    window.dispatchEvent(new Event('lifequest:photo-lock-change'));
   }
 
   if (client) {

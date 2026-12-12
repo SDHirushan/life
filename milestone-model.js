@@ -2,23 +2,28 @@
 /*
  * LIFE QUEST — UNIFIED MILESTONE MODEL
  *
- * This file defines a common structure for every milestone.
- * It does NOT change or migrate existing storage.
+ * Normalize older tasks and milestones in memory. The plan's existing
+ * storage key and the photo IDs of older milestones stay intact.
  */
 
 (() => {
     'use strict';
 
-    // Common task structure
-    function normalizeTask(task, index = 0) {
+    function newQuestId() {
+        return globalThis.crypto?.randomUUID?.() ||
+            `quest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    function normalizeTask(task) {
         const value = typeof task === 'string'
             ? { text: task }
             : (task && typeof task === 'object' ? task : {});
 
         return {
             ...value,
-            id: String(value.id || `task-${index + 1}`),
-            text: String(value.text || ''),
+            id: String(value.id || newQuestId()),
+            text: String(value.text ?? value.title ?? ''),
+            description: String(value.description || ''),
             done: Boolean(value.done)
         };
     }
@@ -26,9 +31,32 @@
     function normalizeTasks(tasks) {
         if (!Array.isArray(tasks)) return [];
 
-        return tasks.map((task, index) =>
-            normalizeTask(task, index)
-        );
+        return tasks.map(normalizeTask);
+    }
+
+    function preparePlan(record) {
+        const tasks = normalizeTasks(record.tasks);
+        // Extra milestones owned the original goal:<id> gallery. Keep their
+        // IDs and metadata when folding them into the same editable list.
+        for (const item of normalizeTasks(record.milestones)) {
+            delete item.title;
+            tasks.push(item);
+        }
+        record.tasks = tasks;
+        delete record.milestones;
+        return record;
+    }
+
+    function progress(records) {
+        let done = 0, total = 0, achieved = 0;
+        for (const record of records) {
+            if (record.done) achieved++;
+            for (const task of record.tasks || []) {
+                total++;
+                if (task.done) done++;
+            }
+        }
+        return { done, total, achieved };
     }
 
     // Common milestone structure
@@ -161,6 +189,8 @@
 
     // Public API
     window.LQMilestoneModel = Object.freeze({
+        preparePlan,
+        progress,
         normalizeTask,
         normalizeTasks,
         normalizeMilestone,

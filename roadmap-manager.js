@@ -41,15 +41,12 @@
     .roadmap-year-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
     .roadmap-year-actions .primary{width:auto;margin:0}
     #roadmap-year-error{color:#ffc4b8;min-height:1em}
-    #add-year{white-space:nowrap;color:#17251b;background:#e5c784;border-color:#e5c784;font-weight:700}
-    #add-year:hover{background:#f0d79e;color:#17251b}
+    #add-year{white-space:nowrap;color:#e5c784}
     .roadmap-edge-control{margin:7px 0}
     .roadmap-edge-control button{width:100%;text-align:left;font-size:10px;color:#c4d2bd;background:#17271f;border-style:dashed;padding:8px 10px}
     .roadmap-edge-control button:disabled{opacity:.45;cursor:not-allowed}
     .chapter-row{display:flex;align-items:center;gap:4px;min-width:0;flex:0 0 auto}
     .chapter-row>.chapter{flex:1;min-width:0;width:auto}
-    .chapter-delete{flex-shrink:0;padding:6px 7px;color:#ffd4ca;background:#39221e;border-color:#8f554b;font-size:9px}
-    .chapter-delete:hover{border-color:#ff9b8a;color:#fff}
   `;
   document.head.appendChild(css);
 

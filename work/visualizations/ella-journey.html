@@ -1,0 +1,235 @@
+<div id="ella-journey" class="viz-dotted-background">
+  <section class="journey" aria-label="Life Quest · Today">
+    <header>
+      <div class="word"><i data-lucide="compass" aria-hidden="true"></i> LIFE QUEST</div>
+      <span>Chapter 01</span>
+    </header>
+    <div class="vista">
+      <canvas role="img" aria-label="A train waiting at an unfinished railway bridge in the hills of Ella"></canvas>
+      <div class="destination">To Ella with Amma</div>
+    </div>
+    <div class="plans">
+      <div class="overview"><span>Plan the trip</span><span id="ella-count">2 of 3 steps</span></div>
+      <div class="rail" aria-hidden="true"><b></b><b></b><b></b></div>
+      <div class="mission" aria-live="polite" aria-atomic="true">
+        <div class="cue" id="ella-cue">TODAY'S QUEST</div>
+        <h2 id="ella-task">Pick a weekend with Amma</h2>
+        <div class="when" id="ella-when">After dinner · 5 min</div>
+      </div>
+      <div class="actions">
+        <button type="button" class="main" id="ella-do">Date agreed</button>
+        <button type="button" id="ella-switch">Only 2 minutes?</button>
+      </div>
+    </div>
+  </section>
+  <style>
+    #ella-journey {padding:12px 0;container-type:inline-size}
+    #ella-journey .journey {
+      --paper:light-dark(#faf8ed,#10231d);--text:light-dark(#142e25,#f5f3e4);--secondary:light-dark(#4a6358,#b4cdbd);
+      --gold:light-dark(#855817,#efcf88);--rail:light-dark(#d7dfd5,#30493e);
+      --button:light-dark(#20523d,#efd28f);--button-text:light-dark(#fffaf0,#132d22);
+      max-width:660px;margin:auto;border-radius:18px;overflow:hidden;background:var(--paper);color:var(--text);
+      box-shadow:0 3px 16px light-dark(#1a36151a,#0004);font: 14px/1.45 "DM Sans",system-ui,sans-serif;
+    }
+    #ella-journey header,#ella-journey .overview,#ella-journey .word,#ella-journey .actions {display:flex;align-items:center}
+    #ella-journey header,#ella-journey .overview {justify-content:space-between;gap:12px}
+    #ella-journey header {padding:14px 22px;color:var(--secondary);font-size:12px}
+    #ella-journey .word {letter-spacing:2px;font-weight:750;color:var(--gold);gap:8px}
+    #ella-journey .vista {position:relative}
+    #ella-journey canvas {display:block;width:100%;height:clamp(150px,39cqi,260px)}
+    #ella-journey .destination {position:absolute;bottom:12px;left:22px;font:500 clamp(23px,4.7cqi,32px)/1.18 Georgia,serif;color:light-dark(#fff7dc,#fff4d2);text-shadow:0 2px 6px #05160f}
+    #ella-journey .plans {padding:16px 22px 20px}
+    #ella-journey .overview {font-weight:600;font-size:13px}
+    #ella-journey #ella-count,#ella-journey .when {color:var(--secondary);font-weight:400;font-size:13px}
+    #ella-journey .rail {display:flex;gap:5px;margin:8px 0 20px}
+    #ella-journey .rail b {flex:1;height:5px;border-radius:6px;background:var(--button)}
+    #ella-journey .journey:not(.finished) .rail b:last-child {background:var(--rail)}
+    #ella-journey .cue {color:var(--gold);font-size:11px;font-weight:750;letter-spacing:1.6px}
+    #ella-journey h2 {font:650 clamp(18px,3.7cqi,23px)/1.25 Manrope,system-ui,sans-serif;letter-spacing:-.5px;margin:5px 0}
+    #ella-journey .actions {margin-top:16px;gap:8px;flex-wrap:wrap}
+    #ella-journey button {background:transparent;color:var(--secondary);padding:10px 14px;min-height:44px;border:0;border-radius:10px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.4;cursor:pointer}
+    #ella-journey button.main {background:var(--button);color:var(--button-text);padding-inline:22px}
+    #ella-journey button:hover {filter:brightness(1.12);text-decoration:underline}
+    #ella-journey button[hidden] {display:none}
+    @container (max-width:425px) {
+      #ella-journey header {padding:12px 15px}
+      #ella-journey .plans {padding:14px 15px}
+      #ella-journey .destination {left:15px;bottom:9px}
+      #ella-journey button,#ella-journey button.main {padding-inline:10px}
+    }
+  </style>
+  <script>
+  (() => {
+    const root=document.getElementById('ella-journey');
+    const el=id=>root.querySelector('#ella-'+id);
+    const surface=root.querySelector('.journey');
+    const canvas=root.querySelector('canvas'),g=canvas.getContext('2d');
+    const pref=matchMedia('(prefers-reduced-motion: reduce)');
+    const theme=matchMedia('(prefers-color-scheme: dark)');
+    const style={motion:true};
+    const stages={
+      today:["TODAY'S QUEST","Pick a weekend with Amma","After dinner · 5 min","Date agreed","Only 2 minutes?"],
+      small:["SMALL STEP","Send Amma two possible dates","After dinner · 2 min","Dates sent","Full quest"],
+      asked:["WAITING FOR A REPLY","Two dates suggested","Next step · Agree on a weekend","Date agreed","Undo"],
+      done:["BRIDGE COMPLETE","The weekend is set","Next quest · Check train times to Ella","See tomorrow","Undo"],
+      tomorrow:["TOMORROW'S QUEST","Check train times to Ella","After breakfast · 10 min","Back to today",""]
+    };
+    let state='today',prior='today',fraction=0,frame;
+    const completed=()=>state==='done'||state==='tomorrow';
+    const clamp=x=>Math.min(1,Math.max(0,x));
+    function draw(){
+      const w=canvas.clientWidth,h=canvas.clientHeight,k=Math.min(2,devicePixelRatio||1);
+      if(!w||!h)return;
+      if(canvas.width!==Math.round(w*k)||canvas.height!==Math.round(h*k)){
+        canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);
+      }
+      g.setTransform(canvas.width/780,0,0,canvas.height/300,0,0);
+      const t=fraction,sun=clamp(t*1.8),dark=theme.matches;
+      let seed=517;
+      const r=()=>((seed=seed*16807%2147483647)-1)/2147483646;
+      function mix(a,b,p=sun){
+        const rgb=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-p)+parseInt(b.slice(i,i+2),16)*p));
+        return 'rgb('+rgb.join(',')+')';
+      }
+      const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+      function circle(x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+      function shape(points,c){
+        g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill();
+      }
+      function line(x,y,a,b,c,width=1){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.lineWidth=width;g.strokeStyle=c;g.stroke()}
+      const sky=g.createLinearGradient(0,0,0,185);
+      sky.addColorStop(0,mix(dark?'#16383e':'#5d9291',dark?'#425c6c':'#7eb5ae'));
+      sky.addColorStop(.62,mix(dark?'#b29076':'#f4cb94','#ffb766'));sky.addColorStop(1,'#ffdc96');
+      box(0,0,780,300,sky);
+      const sy=101-50*sun;
+      const glow=g.createRadialGradient(503,sy,8,503,sy,163);
+      glow.addColorStop(0,'#fff4a6db');glow.addColorStop(1,'#ffe4a000');box(0,0,780,300,glow);
+      circle(503,sy,27,'#fff5c9');
+      for(let i=0;i<27;i++){
+        const x=r()*780,y=7+r()*65;
+        shape([[x-46,y],[x,y-3],[x+50,y],[x,y+1]],'#fff4db35');
+      }
+      for(let i=0;i<5;i++){
+        const x=271+i*15+65*t,y=35+Math.cos(i*1.3)*6-9*t;
+        line(x-5,y-2,x,y+1,'#344d49',1.6);line(x,y+1,x+5,y-3,'#344d49',1.5);
+      }
+      function ridge(base,amp,phase,c){
+        const p=[[0,300]];
+        for(let x=0;x<=782;x+=2){
+          const y=base+amp*(Math.sin(x/91+phase)+.48*Math.sin(x/34+phase)+.18*Math.sin(x/13))+r()*3;
+          p.push([x,y]);
+        }
+        shape([...p,[782,300]],c);
+      }
+      ridge(92,25,2,mix('#638a85','#ae9872'));
+      ridge(119,31,4.2,mix('#416d67','#758769'));
+      ridge(144,25,5.5,mix('#2d544f','#426859'));
+      const fog=g.createLinearGradient(0,115,0,230);
+      fog.addColorStop(0,'#ffe4b500');fog.addColorStop(.65,'#edd9ad88');fog.addColorStop(1,'#f3daa600');box(0,115,780,115,fog);
+      ridge(209,29,1,'#2a5141');
+      function arch(i){
+        const x=111+i*62;
+        g.beginPath();g.moveTo(x,141);g.lineTo(x+62,141);g.lineTo(x+62,282);g.lineTo(x+55,282);g.lineTo(x+55,184);
+        g.arc(x+31,184,24,0,-Math.PI,true);g.lineTo(x+7,282);g.lineTo(x,282);g.closePath();
+        g.fillStyle=mix('#78654c','#b67d48');g.fill();
+        g.save();g.clip();
+        box(x,148,62,5,'#3e3930aa');box(x+53,154,6,118,'#49372f69');
+        for(let j=0;j<12;j++){
+          const y=155+j*9;
+          line(x,y,x+62,y,'#533e3350');
+          for(let m=0;m<4;m++)box(x+m*18+(j%2)*8,y,1,9,'#422d232e');
+        }
+        g.beginPath();g.arc(x+31,184,28,Math.PI,2*Math.PI);g.strokeStyle='#dab67b';g.lineWidth=5;g.stroke();
+        g.restore();
+        box(x,139,62,4,'#e6b86c');box(x,143,62,5,'#5b4c37');
+        for(let n=0;n<6;n++)box(x+10*n,132,2,8,'#543d28');
+        box(x,132,62,1.5,'#715432');
+      }
+      for(let i=0;i<9;i++)if(i!==4)arch(i);
+      const rise=clamp(t*3.2);
+      if(rise>0){g.save();g.translate(0,151*(1-rise)*(1-rise));arch(4);g.restore()}
+      if(rise<.99){
+        for(let i=0;i<7;i++)circle(362+i*9,140,2,'#ffe69b');
+        const px=389,py=112;
+        circle(px,py,19,'#fff09a45');circle(px,py,13,'#f3cb74');
+        shape([[px,py-8],[px+2,py-2],[px+8,py],[px+2,py+2],[px,py+8],[px-2,py+2],[px-8,py],[px-2,py-2]],'#28483c');
+      }
+      for(let i=0;i<24;i++){
+        const p=clamp((t-.2)*1.7),x=390+Math.sin(i*56)*p*115,y=151-p*(50+i*5)+95*p*p;
+        if(p>0&&p<1)circle(x,y,2.5*(1-p),'#fff3ab');
+      }
+      const move=clamp((t-.27)/.73);
+      const train=310+305*move*move*(3-2*move)+(state==='asked'?20:0);
+      for(let n=2;n>=0;n--){
+        const x=train-60*n-58;
+        box(x,118,57,17,'#17353b');box(x,120,57,12,'#257483');box(x,130,57,3,'#ffd688');
+        for(let j=0;j<6;j++)box(x+4+j*8.8,121,6,6,'#ffeca5');
+        box(x+1,116,54,3,'#263938');box(x+2,135,58,2,'#1b2c2e');
+        for(const off of [9,46])circle(x+off,136,3.7,'#192a28');
+      }
+      box(train-6,120,7,14,'#ce6b37');circle(train,127,2,'#fff0a7');
+      for(let layer=0;layer<3;layer++)for(let i=0;i<108;i++){
+        const x=r()*780,y=268-140*Math.pow(Math.abs(x-390)/390,2)+layer*24+r()*32;
+        const shade=['#295b43','#1b4536','#103026'][layer];
+        circle(x,y,11+r()*27,shade);
+        circle(x-3,y-9,8+r()*15,['#427351','#24573d','#163c2e'][layer]);
+      }
+      function palm(x,y,s,dir){
+        g.save();g.translate(x,y);g.scale(dir*s,s);
+        shape([[-5,3],[0,-62],[13,-128],[5,-60],[5,0]],'#102922');
+        for(let n=0;n<9;n++){
+          g.save();g.translate(12,-124);g.rotate(n*.64-2.45);
+          const reach=49+10*Math.cos(n);
+          g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(27,-24,reach,12);g.quadraticCurveTo(22,-5,0,0);
+          g.fillStyle='#103128';g.fill();g.restore();
+        }
+        g.restore();
+      }
+      palm(29,247,1.38,1);palm(749,217,1.15,-1);palm(714,249,.91,-1);
+      const shade=g.createLinearGradient(0,191,0,300);shade.addColorStop(0,'#041c1200');shade.addColorStop(1,'#061b15ec');box(0,191,780,109,shade);
+    }
+    function show(animate=false){
+      const s=stages[state];
+      ['cue','task','when','do','switch'].forEach((id,i)=>el(id).textContent=s[i]);
+      el('switch').hidden=!s[4];
+      surface.classList.toggle('finished',completed());
+      el('count').textContent=completed()?'3 of 3 steps':'2 of 3 steps';
+      canvas.setAttribute('aria-label',completed()?'A train has crossed the completed bridge at sunrise':'A train waits at a bridge with one arch missing');
+      cancelAnimationFrame(frame);
+      const target=completed()?1:0;
+      if(!animate||!target||fraction===1||pref.matches||!style.motion){fraction=target;draw();return}
+      const start=performance.now();
+      const tick=now=>{fraction=clamp((now-start)/1900);draw();if(fraction<1)frame=requestAnimationFrame(tick)};
+      frame=requestAnimationFrame(tick);
+    }
+    function restore(snapshot){
+      const v=snapshot?.privateContent;
+      state=Object.hasOwn(stages,v?.stage)?v.stage:'today';
+      prior=v?.prior==='asked'?'asked':'today';
+      show();
+    }
+    function act(primary){
+      const from=state;
+      if(primary){
+        if(state==='today'||state==='asked')prior=state;
+        state={today:'done',small:'asked',asked:'done',done:'tomorrow',tomorrow:'done'}[state];
+      }else{
+        state={today:'small',small:'today',asked:'small',done:prior}[state]||'today';
+      }
+      show(state==='done'&&from!=='tomorrow');
+      window.openai?.setWidgetState?.({modelContent:null,privateContent:{stage:state,prior}})?.catch(()=>{});
+    }
+    el('do').onclick=()=>act(true);el('switch').onclick=()=>act(false);
+    restore(window.openai?.widgetState);
+    window.addEventListener('openai:set_globals',e=>{
+      const globals=e.detail?.globals;
+      if(globals && 'widgetState' in globals && globals.widgetState?.privateContent?.stage!==state)restore(globals.widgetState);
+    });
+    new ResizeObserver(draw).observe(canvas);theme.addEventListener('change',draw);
+    if(globalThis.Tweak){
+      const tweak=new Tweak({container:surface,onChange:()=>show()});
+      tweak.addToggle(style,'motion',{label:'Train animation'});
+    }
+  })();
+  </script>
+</div>
