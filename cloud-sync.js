@@ -1,252 +1,243 @@
-/* Optional cloud backup/restore of Life Quest data + original image blobs.
-   Uses Supabase Auth, Postgres RLS and a PRIVATE Storage bucket.
-   It never automatically replaces your local progress. */
+/* Establish one verified Supabase identity before loading the planner. */
 (() => {
   'use strict';
+  const el = id => document.getElementById(id);
+  const root = document.documentElement;
+  const form = el('auth-form');
+  const password = el('lqc-pass');
+  const email = el('lqc-email');
+  const account = el('lifequest-cloud-dialog');
   const cfg = window.LIFEQUEST_CLOUD_CONFIG;
-  const sdk = window.supabase;
-  const configured = cfg && /^https:\/\//.test(cfg.url) &&
-    !cfg.url.includes('YOUR-PROJECT') && cfg.publishableKey &&
-    !cfg.publishableKey.includes('YOUR-PUBLISHABLE');
-  const client = configured && sdk?.createClient
-    ? sdk.createClient(cfg.url, cfg.publishableKey) : null;
+  const screen = el('auth-status');
+  let mode, client, owner, profile, expiry;
+  let ended = false;
+  let recovery = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
+  const active = () => Boolean(owner) && !ended;
+  const redirect = location.protocol === 'https:' || location.protocol === 'http:'
+    ? location.origin + location.pathname : undefined;
 
-  // Keep personal photo elements hidden until Supabase confirms a session.
-  // index.html adds this class synchronously, before any app script can render
-  // a photo from browser storage.
-  function setPhotoLock(locked) {
-    const changed = document.documentElement.classList.contains('lq-photos-locked') !== locked;
-    document.documentElement.classList.toggle('lq-photos-locked', locked);
-    if (!changed) return;
-    if (locked) {
-      document.querySelector('#dream-dialog[open]')?.close();
+  function message(text, error = false) {
+    screen.textContent = text;
+    screen.classList.toggle('error', error);
+  }
+  function show(next) {
+    mode = next;
+    password.value = '';
+    const [title, submit] = {
+      login:['Sign in to your roadmap','Sign in'],
+      signup:['Create your account','Create account'],
+      forgot:['Reset your password','Send reset link'],
+      reset:['Choose a new password','Update password'],
+      loading:['Opening your roadmap',''],
+      blocked:['Roadmap locked','']
+    }[next];
+    el('auth-title').textContent = title;
+    form.hidden = !submit;
+    el('lqc-signin').textContent = submit;
+    el('lqc-signup').textContent = next === 'login' ? 'Create account' : 'Back to sign in';
+    el('lqc-signup').hidden = next === 'reset';
+    el('lqc-forgot').hidden = next !== 'login';
+    el('email-field').hidden = email.disabled = next === 'reset';
+    el('password-field').hidden = password.disabled = next === 'forgot';
+    password.autocomplete = next === 'login' ? 'current-password' : 'new-password';
+    password.minLength = next === 'login' ? 1 : 8;
+    el('password-label').textContent = next === 'login' ? 'Password' : 'Password · 8 or more characters';
+    el('auth-retry').hidden = next !== 'blocked';
+    el('auth-exit').hidden = next !== 'reset' && !(next === 'blocked' && owner);
+    message(next === 'loading' ? 'Checking your session…' : '');
+  }
+  function block() {
+    show('blocked');
+    message('We could not verify your account or load your saved data. Check your connection and try again.', true);
+  }
+
+  function report(state) {
+    const messages = {
+      saving:'Saving…',
+      saved:'Saved ✓',
+      error:'Changes are still in this tab. Check your connection and choose Save now in Account.',
+      conflict:'Another tab or device saved a newer version. Copy any unsaved edits before reloading.'
+    };
+    const error = state === 'error' || state === 'conflict';
+    el('lqc-status').textContent = messages[state];
+    el('lqc-status').classList.toggle('error',error);
+    el('lifequest-cloud-open').classList.toggle('error',error);
+    el('lifequest-cloud-open').textContent = error ? 'Account · Unsaved' : 'Account';
+    el('lqc-reload').hidden = state !== 'conflict';
+    el('lqc-backup').hidden = state === 'conflict';
+    for (const id of ['hq-save','review-status']) {
+      el(id).textContent = messages[state];
+      el(id).classList.toggle('save-error',error);
     }
-    window.dispatchEvent(new Event('lifequest:photo-lock-change'));
+    if (error && window.toast) window.toast(messages[state]);
   }
 
-  if (client) {
-    client.auth.onAuthStateChange((event, session) => {
-      const signedIn = Boolean(session?.user);
-      // SIGNED_IN can fire when an existing session is re-established too.
-      // Toggle the view directly instead of reloading, which could loop.
-      setPhotoLock(!signedIn);
-    });
+  // The planner's scripts have module-level state. Never reuse it for another
+  // account. Lock synchronously, then discard the document and its object URLs.
+  function lock() {
+    ended = true;
+    clearTimeout(expiry);
+    root.classList.add('lq-locked','lq-photos-locked');
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    el('dream-photo').removeAttribute('src');
+    profile?.dispose();
+    show('loading');
+    message('Closing your roadmap…');
   }
-  const BUCKET = 'lifequest-photos';
-  const STORES = [
-    ['lifequest-hierarchy-photos-v1','photos'],
-    ['lifequest-custom-photos','photos'],
-    ['lifequest-month-vision-images','images']
-  ];
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.id = 'lifequest-cloud-open';
-  button.textContent = 'Cloud sign in';
-  button.title = 'Sign in to view photos and manage private cloud backups';
-  document.querySelector('#menu .menu-actions').appendChild(button);
-  const dialog = document.createElement('dialog');
-  dialog.id = 'lifequest-cloud-dialog';
-  dialog.setAttribute('aria-label','Cloud backup');
-  dialog.innerHTML = `
-    <h2>☁ Life Quest Cloud</h2>
-    <p id="lqc-user">Sign in to view your saved photos and manage cloud backups.</p>
-    <label for="lqc-email">Email</label><input id="lqc-email" type="email" autocomplete="username">
-    <label for="lqc-pass">Password</label><input id="lqc-pass" type="password" autocomplete="current-password">
-    <div class="lqc-actions"><button id="lqc-signin">Sign in</button><button id="lqc-signup">Create account</button></div>
-    <hr><p>Manual sync avoids overwriting changes made on another device.</p>
-    <div class="lqc-actions"><button id="lqc-backup">⬆ Save to Cloud</button><button id="lqc-restore">⬇ Restore from Cloud</button></div>
-    <div class="lqc-actions"><button id="lqc-signout">Sign out</button><button id="lqc-close">Close</button></div>
-    <p id="lqc-status" role="status">Ready.</p>`;
-  document.body.appendChild(dialog);
-  const css = document.createElement('style');
-  css.textContent = `
-    #lifequest-cloud-dialog{max-width:460px;width:92vw;max-height:85vh;overflow:auto;background:#112319;color:#eff1df}
-    #lifequest-cloud-dialog label{display:block;margin:13px 0 5px;color:#e5c784;font-size:12px}
-    #lifequest-cloud-dialog input{display:block;box-sizing:border-box;width:100%;padding:11px;border-radius:7px;background:#0a1911;color:white;border:1px solid #536b4f}
-    #lifequest-cloud-dialog p{font-size:12px;line-height:1.5}
-    .lqc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
-    .lqc-actions button{flex:1;min-width:130px;font-size:11px}
-    #lqc-status{color:#e5c784;min-height:30px;overflow-wrap:anywhere}
-    #lifequest-cloud-dialog hr{border:none;border-top:1px solid #3e5943;margin-top:18px}`;
-  document.head.appendChild(css);
-  const el = id => dialog.querySelector('#'+id);
-  const say = message => { el('lqc-status').textContent = message; };
-  let busy = false;
-  async function user() {
-    if (!client) throw new Error('First set your Supabase URL and publishable key in cloud-config.js.');
-    const {data, error} = await client.auth.getUser();
-    if (error || !data.user) throw new Error('Please sign in first.');
-    return data.user;
+  function leave() {
+    if (ended) return;
+    lock();
+    location.reload();
   }
-  async function sessionLabel() {
+
+  async function openPlanner() {
     try {
-      const u = await user();
-      el('lqc-user').textContent = `Signed in as ${u.email}`;
-      button.textContent = 'Cloud';
+      const {data, error} = await client.auth.getUser();
+      if (!active()) return;
+      if (error || !data?.user || data.user.id !== owner || data.user.is_anonymous) return block();
+      if (recovery) return show('reset');
+      message('Loading your private roadmap…');
+      const loaded = await window.openLifeQuestAccount(client, owner, active, report);
+      if (!active()) return;
+      profile = loaded;
+      window.LQAccount = profile;
+      el('lqc-user').textContent = data.user.email;
+      // Dynamic classic scripts with async=false preserve the existing order.
+      const scripts = el('planner-scripts').content.querySelectorAll('script');
+      await Promise.all([...scripts].map(source => new Promise((resolve,reject) => {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = source.src;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.body.appendChild(script);
+      })));
+      if (!active()) return;
+      if (!window.LQEditor || !window.LQHierarchy) return block();
+      email.value = password.value = '';
+      root.classList.remove('lq-locked','lq-photos-locked');
     } catch {
-      el('lqc-user').textContent = 'Not signed in. Photos are hidden until you sign in.';
-      button.textContent = 'Cloud sign in';
+      if (active()) block();
     }
   }
-  sessionLabel();
-  button.onclick = () => { dialog.showModal();sessionLabel();if(!client)say('Configure cloud-config.js first.'); };
-  el('lqc-close').onclick = () => dialog.close();
-  async function guarded(action) {
-    if (busy) return;
-    busy = true;
-    dialog.querySelectorAll('button').forEach(b => {if(b.id!=='lqc-close')b.disabled=true;});
-    try {await action();} catch(e) {say('Error: '+e.message);console.error('Life Quest cloud', e);} finally {
-      busy=false;dialog.querySelectorAll('button').forEach(b=>b.disabled=false);sessionLabel();
-    }
-  }
-  el('lqc-signup').onclick = () => guarded(async()=>{
-    if(!client)throw new Error('Set up cloud-config.js first.');
-    const {error}=await client.auth.signUp({email:el('lqc-email').value.trim(),password:el('lqc-pass').value});
-    if(error)throw error;say('Account requested. Confirm your email if Supabase requires it, then sign in.');
-  });
-  el('lqc-signin').onclick = () => guarded(async()=>{
-    if(!client)throw new Error('Set up cloud-config.js first.');
-    const {error}=await client.auth.signInWithPassword({email:el('lqc-email').value.trim(),password:el('lqc-pass').value});
-    if(error)throw error;say('Signed in. Choose Save or Restore.');el('lqc-pass').value='';
-  });
-  el('lqc-signout').onclick = () => guarded(async()=>{
-    if(!client)return;const {error}=await client.auth.signOut();if(error)throw error;
-    say('Signed out.');
-  });
 
-  function openStore(dbName,storeName) {
-    return new Promise((resolve,reject)=>{
-      const r=indexedDB.open(dbName,1);
-      r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(storeName))r.result.createObjectStore(storeName);};
-      r.onerror=()=>reject(r.error);
-      r.onsuccess=()=>resolve(r.result);
-    });
-  }
-  async function readStore(dbName,storeName) {
-    const db=await openStore(dbName,storeName);
-    try {
-      return await new Promise((resolve,reject)=>{
-        const tx=db.transaction(storeName,'readonly');const os=tx.objectStore(storeName);
-        const keys=os.getAllKeys();const values=os.getAll();
-        tx.oncomplete=()=>resolve(keys.result.map((key,i)=>({key, blob:values.result[i]})));
-        tx.onerror=()=>reject(tx.error);
-      });
-    } finally {db.close();}
-  }
-  async function writeStore(dbName,storeName,entries) {
-    const db=await openStore(dbName,storeName);
-    try {
-      await new Promise((resolve,reject)=>{
-        const tx=db.transaction(storeName,'readwrite');const os=tx.objectStore(storeName);
-        os.clear();for(const e of entries)os.put(e.blob,e.key);
-        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
-        tx.onabort=()=>reject(tx.error);
-      });
-    }finally{db.close();}
-  }
-  function dataUrlBlob(dataUrl) {
-    const [info,b64]=dataUrl.split(',');
-    const mime=info.match(/^data:([^;]+);base64$/)?.[1]||'image/jpeg';
-    const bytes=atob(b64),arr=new Uint8Array(bytes.length);
-    for(let i=0;i<bytes.length;i++)arr[i]=bytes.charCodeAt(i);
-    return new Blob([arr],{type:mime});
-  }
-  function blobDataUrl(blob){
-    return new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);
-      fr.onerror=()=>reject(fr.error);fr.readAsDataURL(blob);});
-  }
-  async function upload(path,blob) {
-    const {error}=await client.storage.from(BUCKET).upload(path,blob,{
-      upsert:true, contentType:blob.type||'application/octet-stream', cacheControl:'60'
-    });
-    if(error)throw new Error(`Upload ${path}: ${error.message}`);
-  }
-  async function download(path){
-    const {data,error}=await client.storage.from(BUCKET).download(path);
-    if(error)throw new Error(`Download ${path}: ${error.message}`);
-    return data;
-  }
-  el('lqc-backup').onclick=()=>guarded(async()=>{
-    const u=await user();
-    say('Collecting local progress and photos...');
-    const {data:previous, error:oldError} = await client.from('lifequest_snapshots')
-      .select('payload').eq('user_id',u.id).maybeSingle();
-    if(oldError)throw oldError;
-    const snapshot={version:1,locals:{},localImages:[],photos:[],savedAt:new Date().toISOString()};
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
-      if(key?.startsWith('lifequest-'))snapshot.locals[key]=localStorage.getItem(key);
+  function onAuth(event, session) {
+    if (ended) return;
+    const id = session?.user?.id;
+    if (owner && (!id || id !== owner || event === 'SIGNED_OUT')) return leave();
+    if (!id) {
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') show('login');
+      return;
     }
-    // Move embedded base64 images out of Postgres and into private Storage.
-    for(const key of ['lifequest-v1','lifequest-annual-v1','lifequest-annual-weeks-v1']){
-      if(!snapshot.locals[key])continue;
-      const parsed=JSON.parse(snapshot.locals[key]);
-      if(!parsed||typeof parsed!=='object')continue;
-      for(const [recordKey,item] of Object.entries(parsed)){
-        if(item && typeof item.image==='string' && item.image.startsWith('data:image/')){
-          const path=`${u.id}/inline/${encodeURIComponent(key)}/${encodeURIComponent(recordKey)}`;
-          say('Uploading saved year/month photos...');
-          await upload(path,dataUrlBlob(item.image));
-          snapshot.localImages.push({key,recordKey,path});
-          item.image='';
+    if (event === 'PASSWORD_RECOVERY') recovery = true;
+    // Refreshes update the deadline without reloading or replacing edits.
+    clearTimeout(expiry);
+    if (session.expires_at) {
+      expiry = setTimeout(leave, Math.max(0, session.expires_at * 1000 - Date.now()));
+    }
+    if (owner) return;
+    owner = id;
+    show('loading');
+    // Supabase holds its auth lock while notifying subscribers.
+    setTimeout(openPlanner, 0);
+  }
+
+  el('lqc-signup').onclick = () => show(mode === 'login' ? 'signup' : 'login');
+  el('lqc-forgot').onclick = () => show('forgot');
+  el('auth-retry').onclick = () => location.reload();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (form.hidden || ended || !client) return;
+    const action = mode;
+    const credentials = {email:email.value.trim(), password:password.value};
+    password.value = '';
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach(button => button.disabled = true);
+    message('Please wait…');
+    try {
+      if (action === 'forgot') {
+        const result = await client.auth.resetPasswordForEmail(credentials.email,{redirectTo:redirect});
+        if (result.error) throw result.error;
+        show('login');
+        message('If your account exists, check your email for a reset link.');
+      } else if (action === 'reset') {
+        const result = await client.auth.updateUser({password:credentials.password});
+        if (result.error) throw result.error;
+        recovery = false;
+        show('loading');
+        await openPlanner();
+      } else {
+        const result = action === 'signup'
+          ? await client.auth.signUp({...credentials, options:{emailRedirectTo:redirect}})
+          : await client.auth.signInWithPassword(credentials);
+        if (result.error) throw result.error;
+        if (!result.data.session) {
+          show('login');
+          message('Check your email for a confirmation link, then sign in.');
         }
       }
-      snapshot.locals[key]=JSON.stringify(parsed);
+    } catch (error) {
+      message(action === 'login' ? 'Could not sign in. Check your email, password and connection.' :
+        error.message || 'Request failed. Please try again.', true);
+    } finally {
+      buttons.forEach(button => button.disabled = false);
     }
-    for(const [db,store] of STORES){
-      for(const item of await readStore(db,store)){
-        if(!(item.blob instanceof Blob))continue;
-        const path=`${u.id}/${db}/${encodeURIComponent(String(item.key))}`;
-        say(`Uploading ${db} photos...`);
-        await upload(path,item.blob);
-        snapshot.photos.push({db,store,key:item.key,path});
+  };
+
+  let sessionKey;
+  async function signOut() {
+    if (ended) return;
+    if (profile?.uploading) {
+      el('lqc-status').textContent = 'Wait for your photo upload to finish before signing out.';
+      return;
+    }
+    if (profile?.dirty) {
+      try { await profile.flush(); }
+      catch {
+        if (!confirm('Some changes are unsaved. Sign out and discard those changes?')) return;
       }
     }
-    const {error}=await client.from('lifequest_snapshots').upsert({user_id:u.id,payload:snapshot,updated_at:new Date().toISOString()});
-    if(error)throw error;
-    // When the user deletes a photo locally and backs up again, also remove
-    // the old file from the cloud. Never delete before the snapshot commits.
-    const oldPaths=[...(previous?.payload?.photos||[]),...(previous?.payload?.localImages||[])]
-      .map(item=>item.path).filter(Boolean);
-    const fresh=new Set([...snapshot.photos,...snapshot.localImages].map(item=>item.path));
-    const stale=oldPaths.filter(path=>path.startsWith(u.id+'/')&&!fresh.has(path));
-    if(stale.length){
-      const {error:removeError}=await client.storage.from(BUCKET).remove(stale);
-      if(removeError){
-        say('Backup saved, but some deleted photos remain in cloud storage: '+removeError.message);
-        return;
-      }
+    if (ended) return;
+    lock();
+    try {
+      const {error} = await client.auth.signOut({scope:'local'});
+      if (error) throw error;
+    } catch {
+      // Also close this browser's session if the auth server is unreachable.
+      const stored = JSON.parse(localStorage.getItem(sessionKey) || 'null');
+      if (stored?.user?.id === owner) localStorage.removeItem(sessionKey);
     }
-    say(`Cloud backup completed: ${snapshot.photos.length+snapshot.localImages.length} photos and all Life Quest progress saved.`);
-  });
-  el('lqc-restore').onclick=()=>guarded(async()=>{
-    const u=await user();
-    if(!confirm('Restore cloud data? This will REPLACE your local Life Quest progress and photos. Back up your current device first.'))return;
-    const {data,error}=await client.from('lifequest_snapshots').select('payload,updated_at').eq('user_id',u.id).maybeSingle();
-    if(error)throw error;
-    if(!data?.payload)throw new Error('No cloud backup found. Save from your original device first.');
-    const snap=data.payload;
-    if(snap.version!==1 || !snap.locals || !Array.isArray(snap.photos))throw new Error('Unsupported backup format.');
-    // Fetch everything first, BEFORE modifying the current device.
-    const toWrite=new Map(STORES.map(([db,store])=>[db+'|'+store,[]]));
-    for(const rec of snap.photos){
-      if(!toWrite.has(rec.db+'|'+rec.store))continue;
-      say(`Downloading ${rec.db} image...`);
-      toWrite.get(rec.db+'|'+rec.store).push({key:rec.key,blob:await download(rec.path)});
-    }
-    const locals={...snap.locals};
-    for(const rec of snap.localImages||[]){
-      say('Downloading original year/month photos...');
-      if(typeof locals[rec.key]!=='string')continue;
-      const value=JSON.parse(locals[rec.key]);
-      if(!value?.[rec.recordKey])continue;
-      value[rec.recordKey].image=await blobDataUrl(await download(rec.path));
-      locals[rec.key]=JSON.stringify(value);
-    }
-    say('Writing restored data into this browser...');
-    for(const [db,store] of STORES)await writeStore(db,store,toWrite.get(db+'|'+store));
-    for(const [key,value] of Object.entries(locals))localStorage.setItem(key,value);
-    say('Restored! Reloading the map...');
     location.reload();
+  }
+
+  el('auth-exit').onclick = el('lqc-signout').onclick = signOut;
+  el('lifequest-cloud-open').onclick = () => account.showModal();
+  el('lqc-close').onclick = () => account.close();
+  el('lqc-backup').onclick = () => profile.flush().catch(() => {});
+  el('lqc-reload').onclick = () => {
+    if (confirm('Discard unsaved changes in this tab and load the saved version?')) leave();
+  };
+  window.addEventListener('beforeunload', event => {
+    if (!ended && profile?.dirty) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
   });
+  window.addEventListener('pagehide', event => { if (event.persisted) lock(); });
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+  try {
+    if (!cfg?.url?.startsWith('https://') || !cfg.publishableKey || !window.supabase) return block();
+    sessionKey = 'sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token';
+    client = window.supabase.createClient(cfg.url, cfg.publishableKey, {
+      auth:{storageKey:sessionKey, persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}
+    });
+    window.addEventListener('storage', event => {
+      if (!owner || ended || (event.key && event.key !== sessionKey)) return;
+      try {
+        if (JSON.parse(event.newValue || 'null')?.user?.id !== owner) leave();
+      } catch { leave(); }
+    });
+    client.auth.onAuthStateChange(onAuth);
+  } catch { block(); }
 })();

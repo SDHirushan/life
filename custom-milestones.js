@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  if (typeof chapters === 'undefined' || !Array.isArray(chapters) ||
+  if (!window.LQAccount || typeof chapters === 'undefined' || !Array.isArray(chapters) ||
       !document.querySelector('.game') || !document.getElementById('chapters')) {
     console.warn('Life Quest must load before custom-milestones.js');
     return;
@@ -12,7 +12,7 @@
   const KEY = 'lifequest-custom-milestones-v1';
   let items = [];
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) || '[]');
+    const stored = JSON.parse(window.LQAccount.getItem(KEY) || '[]');
     if (Array.isArray(stored)) items = stored;
   } catch (err) { console.warn('Custom milestone data could not load', err); }
 
@@ -149,23 +149,8 @@
     photoIndex = 0;
   }
 
-  // Store pictures separately from text so large images don't fill localStorage.
   function photoStore(mode, id, blob) {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open('lifequest-custom-photos', 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('photos');
-      req.onerror = () => reject(req.error);
-      req.onsuccess = () => {
-        const db = req.result;
-        const tx = db.transaction('photos', mode === 'get' ? 'readonly' : 'readwrite');
-        const store = tx.objectStore('photos');
-        const op = mode === 'put' ? store.put(blob, id)
-                 : mode === 'delete' ? store.delete(id) : store.get(id);
-        op.onsuccess = () => resolve(op.result);
-        op.onerror = () => reject(op.error);
-        tx.oncomplete = () => db.close();
-      };
-    });
+    return window.LQAccount.photo('lifequest-custom-photos','photos',mode,id,blob);
   }
 
   function imageAsJpeg(file) {
@@ -188,7 +173,7 @@
   }
 
   function saveText(next) {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    window.LQAccount.setItem(KEY, JSON.stringify(next));
     items = next;
     computePositions();
     renderItems();

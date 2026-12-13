@@ -54,12 +54,7 @@
     const token = loadToken;
     const hint = $('dream-hint');
     status.textContent = '';
-    $('dream-sign-in').hidden = !locked();
-    if (locked()) {
-      hint.textContent = 'Sign in to add and view your photos.';
-      return;
-    }
-
+    if (locked()) return;
     hint.textContent = 'Loading photos…';
     try {
       const entries = await readPointGallery(active.photos);
@@ -75,7 +70,7 @@
         ? 'Gallery full. Delete a photo to make space.' : message;
       renderPhoto();
     } catch (error) {
-      if (loadToken === token) hint.textContent = 'Could not load photos. Check browser storage and try again.';
+      if (loadToken === token) hint.textContent = 'Could not load photos. Check your connection and try again.';
       console.warn('Could not load photos', error);
     }
   }
@@ -120,13 +115,14 @@
       if (files) {
         const added = await addPointPhotos(target.photos, files, count);
         if (added) preferred = count;
-        message = added ? 'Saved in this browser.' : 'Choose an image file.';
+        message = added ? 'Photo saved.' : 'Choose an image file.';
       } else {
         await deletePointPhoto(target.photos, photo, count);
         preferred = Math.max(0, index - 1);
         message = 'Photo deleted.';
       }
       target.onChange?.();
+      await window.LQAccount.flush();
     } catch (error) {
       message = 'Could not save changes. ' + error.message;
     } finally {
@@ -155,7 +151,6 @@
   $('dream-explore').onclick = () => leave(active.explore);
   $('dream-photo-prev').onclick = () => stepPhoto(-1);
   $('dream-photo-next').onclick = () => stepPhoto(1);
-  $('dream-sign-in').onclick = () => $('lifequest-cloud-open').click();
   $('dream-add-photo').onclick = () => picker.click();
   $('dream-delete-photo').onclick = () => change(null);
   picker.onchange = () => {

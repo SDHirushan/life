@@ -3,7 +3,7 @@ const ROADMAP_STORAGE = 'lifequest-user-roadmap-v1';
 const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 let storedRoadmap = { years: [] };
 try {
-  const value = JSON.parse(localStorage.getItem(ROADMAP_STORAGE) || '{}');
+  const value = JSON.parse(window.LQAccount.getItem(ROADMAP_STORAGE) || '{}');
   if (Array.isArray(value.years)) storedRoadmap = value;
 } catch {}
 const storedYears = storedRoadmap.years
@@ -25,7 +25,7 @@ const yearData = storedYears.map(record => preparePlan({
 
 function savePlans(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    window.LQAccount.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -40,7 +40,7 @@ function persistYearRoadmap() {
 
 function loadRecords(key) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
+    const value = JSON.parse(window.LQAccount.getItem(key));
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       return Object.fromEntries(Object.entries(value).filter(([, plan]) =>
         plan && typeof plan === 'object' && !Array.isArray(plan)
@@ -123,95 +123,12 @@ function yearPhotoPrefix(i) {
 // ========================================
 // SHARED PHOTO GALLERY HELPERS
 // ========================================
-// Every milestone stores its extra gallery photos in the same IndexedDB
-// database it already used. Extra photos use a key prefix, so the original
-// single photo (or primary key) keeps working exactly as before.
+// Preserve the gallery keys in existing Supabase snapshots. The account
+// adapter resolves these keys to objects inside the current user's folder.
 
 const LQ_GALLERY_LIMIT = 10;
 
-function lqOpenPhotoStore(dbName, storeName) {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(dbName, 1);
-
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(storeName)) {
-        request.result.createObjectStore(storeName);
-      }
-    };
-
-    request.onerror = () => reject(request.error);
-
-    request.onsuccess = () => {
-      const db = request.result;
-
-      if (!db.objectStoreNames.contains(storeName)) {
-        db.close();
-        reject(new Error('The Life Quest photo store is unavailable.'));
-        return;
-      }
-
-      resolve(db);
-    };
-  });
-}
-
-// A small IndexedDB wrapper used by every gallery:
-// mode = 'get' | 'put' | 'delete' | 'list'
-function lqPhotoOp(dbName, storeName, mode, key, blob) {
-  return lqOpenPhotoStore(dbName, storeName).then(db => {
-    return new Promise((resolve, reject) => {
-      const readOnly = mode === 'list' || mode === 'get';
-      const tx = db.transaction(storeName, readOnly ? 'readonly' : 'readwrite');
-      const store = tx.objectStore(storeName);
-      let result;
-
-      if (mode === 'list') {
-        const range = IDBKeyRange.bound(key, key + '\uffff');
-        const keysRequest = store.getAllKeys(range);
-        const valuesRequest = store.getAll(range);
-        let keys = [];
-        let values = [];
-
-        keysRequest.onsuccess = () => { keys = keysRequest.result || []; };
-        valuesRequest.onsuccess = () => { values = valuesRequest.result || []; };
-
-        tx.oncomplete = () => {
-          db.close();
-          resolve(
-            keys.map((storedKey, index) => ({
-              key: storedKey,
-              blob: values[index]
-            })).sort((a, b) =>
-              String(a.key).localeCompare(String(b.key), undefined, { numeric: true })
-            )
-          );
-        };
-      } else {
-        const req =
-          mode === 'put' ? store.put(blob, key) :
-          mode === 'delete' ? store.delete(key) :
-          store.get(key);
-
-        req.onsuccess = () => { result = req.result; };
-
-        tx.oncomplete = () => {
-          db.close();
-          resolve(result);
-        };
-      }
-
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error || new Error('Photo storage failed.'));
-      };
-
-      tx.onabort = () => {
-        db.close();
-        reject(tx.error || new Error('Photo storage was cancelled.'));
-      };
-    });
-  });
-}
+const lqPhotoOp = window.LQAccount.photo;
 
 async function lqGalleryExtras(dbName, storeName, prefix) {
   const items = await lqPhotoOp(dbName, storeName, 'list', prefix);
@@ -379,7 +296,7 @@ function weekGallerySpec(year, mIndex, weekNum) {
     get legacySrc() { return record.image; },
     clearLegacy() {
       delete record.image;
-      localStorage.setItem('lifequest-user-weeks-v1', JSON.stringify(savedWeeks));
+      window.LQAccount.setItem('lifequest-user-weeks-v1', JSON.stringify(savedWeeks));
     }
   };
 }
@@ -390,7 +307,7 @@ async function readPointGallery(spec) {
   const gallery = await lqGalleryExtras(spec.db, spec.store, spec.prefix);
   if (primary instanceof Blob) {
     gallery.unshift({ key: spec.primaryKey, src: URL.createObjectURL(primary) });
-  } else if (spec.legacySrc) {
+  } else if (typeof spec.legacySrc === 'string' && /^data:image\//i.test(spec.legacySrc)) {
     gallery.unshift({ key: null, src: spec.legacySrc, legacy: true });
   }
   return gallery;
@@ -415,26 +332,7 @@ function getMonthChapterTitle(year, mIdx) {
   return savedAnnual[`${year}_${mIdx}`]?.customTitle || '';
 }
 
-// Delete a group of galleries in a single transaction without reading each
-// image into memory. All specs passed together share a database and store.
-async function removeGalleries(specs) {
-  const {db, store} = specs[0];
-  const connection = await lqOpenPhotoStore(db, store);
-  try {
-    await new Promise((resolve, reject) => {
-      const tx = connection.transaction(store, 'readwrite');
-      const photos = tx.objectStore(store);
-      tx.oncomplete = resolve;
-      tx.onabort = () => reject(tx.error || new Error('Photo deletion cancelled.'));
-      for (const {primaryKey, prefix} of specs) {
-        if (primaryKey) photos.delete(primaryKey);
-        photos.delete(IDBKeyRange.bound(prefix, prefix + '\uffff'));
-      }
-    });
-  } finally {
-    connection.close();
-  }
-}
+const removeGalleries = window.LQAccount.removeGalleries;
 
 function localDateKey(date = new Date()) {
   const pad = n => String(n).padStart(2, '0');
@@ -729,7 +627,7 @@ async function deleteRoadmapYear(index) {
   selectYearChapter(Math.max(0, Math.min(index, chapters.length - 1)));
   window.dispatchEvent(new Event('lifequest:roadmap-change'));
   if (!saved) {
-    toast('Could not save deletion. Check browser storage.');
+    toast('Could not save deletion. Check your account.');
     return;
   }
   try {
@@ -807,7 +705,7 @@ $('recenter').onclick = () => $('map').hidden ? window.LQHierarchy.center() : ro
 
   try {
     reviews = JSON.parse(
-      localStorage.getItem(storageKey) || '{}'
+      window.LQAccount.getItem(storageKey) || '{}'
     ) || {};
   } catch {
     reviews = {};
@@ -851,16 +749,15 @@ $('recenter').onclick = () => $('map').hidden ? window.LQHierarchy.center() : ro
     }
 
     try {
-      localStorage.setItem(
+      window.LQAccount.setItem(
         storageKey,
         JSON.stringify(reviews)
       );
 
       updateDetailHint(entry);
-      status.textContent = `Saved for ${dateInput.value} ✓`;
     } catch {
       status.textContent =
-        'Could not save: browser storage is unavailable or full.';
+        'Could not save this review. Please check your account.';
     }
   }
 

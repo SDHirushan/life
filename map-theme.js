@@ -7,10 +7,10 @@ window.LQScenery = (() => {
   const motion = document.getElementById('map-effects');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const load = key => {
-    try { return localStorage.getItem(key); } catch { return null; }
+    try { return window.LQAccount.getItem(key); } catch { return null; }
   };
   function save(key, value) {
-    try { localStorage.setItem(key, value); } catch { /* Session only. */ }
+    try { window.LQAccount.setItem(key, value); } catch { /* Session only. */ }
   }
   let animate = load('lq-map-effects') !== 'off';
   let night = load('lifequest-map-mode') === 'night';

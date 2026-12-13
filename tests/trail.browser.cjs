@@ -2,23 +2,30 @@
 // in an environment with Playwright and Chromium installed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {pathToFileURL} = require('node:url');
-const path = require('node:path');
+const {configure,signIn,saved,users,blank,session} = require('./supabase-fixture.cjs');
 const {chromium} = require('playwright');
 
-async function openPlanner(t) {
+async function openPlanner(t, login = true) {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   t.after(() => browser.close());
-  const page = await browser.newPage({viewport:{width:1400, height:890}, hasTouch:true, isMobile:true, timezoneId:'Asia/Colombo'});
+  const context = await browser.newContext({viewport:{width:1400, height:890}, hasTouch:true, isMobile:true, timezoneId:'Asia/Colombo'});
+  const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   t.after(() => assert.deepEqual(errors, []));
   // Keep all plans in a temporary browser profile and all requests local.
-  await page.route(/^https?:/, route => route.abort());
+  page.fixture = await configure(page.context());
   await page.clock.setFixedTime(new Date('2026-01-15T12:00:00+05:30'));
-  await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
+  await page.goto('https://quest.test/index.html');
+  if (login) await signIn(page);
   return page;
+}
+
+async function reloadPlanner(page) {
+  await saved(page);
+  await page.reload();
+  await page.waitForSelector('#today');
 }
 
 async function menuAction(page, selector) {
@@ -32,6 +39,177 @@ async function createYear(page, year) {
   await page.fill('#roadmap-year-number', String(year));
   await page.click('#roadmap-year-form [type=submit]');
 }
+
+async function signOut(page) {
+  await menuAction(page, '#lifequest-cloud-open');
+  await page.click('#lqc-signout');
+  await page.waitForSelector('#auth-form');
+}
+
+test('private plans, reviews, preferences and gallery blobs follow only their verified account', async t => {
+  const page = await openPlanner(t, false);
+  const {rows,photos,requests} = page.fixture;
+  await page.evaluate(() => {
+    localStorage.setItem('lifequest-user-roadmap-v1', JSON.stringify({
+      years:[{chapter:{year:2001,name:'Unassigned plan'},data:{tasks:[]}}]
+    }));
+    localStorage.setItem('lifequest-daily-reviews-v1','{"2026-01-15":{"review-wins":"Unassigned review"}}');
+  });
+  assert.equal(await page.evaluate(() => typeof window.LQEditor), 'undefined');
+  assert.equal(await page.isVisible('#today'), false);
+  assert.deepEqual(requests, []);
+  await signIn(page);
+  assert.equal(await page.locator('.chapter').count(),0);
+  await page.click('#today');
+  await page.fill('#hq-title','Private mission A');
+  await page.fill('#hq-new-task','Private quest A');
+  await page.click('#hq-add-task');
+  await page.click('#plan-more summary');
+  await page.fill('#hq-notes','Private notes A');
+  await page.click('#hq-journal');
+  assert.equal(await page.inputValue('#review-wins'),'');
+  await page.fill('#review-wins','Private review A');
+  await page.click('#review-close');
+  await page.click('#hq-editor-close');
+  await menuAction(page,'#theme-toggle');
+  await page.click('#hq-canvas .hq-camera');
+  await page.waitForSelector('#dream-add-photo:enabled');
+  await page.setInputFiles('#dream-file',require('node:path').join(__dirname,'../work/previews/daily-menu.jpg'));
+  await page.waitForFunction(() => document.getElementById('dream-photo').naturalWidth > 0);
+  await page.click('#dream-close');
+  await signOut(page);
+  assert.equal(await page.isVisible('#today'),false);
+  assert.equal(await page.evaluate(() => typeof window.LQAccount),'undefined');
+  assert.equal(await page.evaluate(() => Object.values(localStorage).join('').includes('Private')),false);
+  assert.equal(photos.size,1);
+  assert.ok([...photos.keys()][0].startsWith(users[0].id + '/'));
+  assert.doesNotMatch(JSON.stringify(rows.get(users[0].id)),/Unassigned/);
+
+  const switchedAt = requests.length;
+  await signIn(page,users[1]);
+  assert.equal(await page.locator('.chapter').count(),0);
+  assert.equal(await page.locator('html.night-mode').count(),0);
+  assert.equal(await page.textContent('#daily-count'),'0 quests');
+  await page.click('#hq-canvas .hq-camera');
+  await page.waitForSelector('#dream-add-photo:enabled');
+  assert.ok(await page.isHidden('#dream-photo'));
+  assert.ok(!requests.slice(switchedAt).some(r => r.endpoint.startsWith('/storage/')));
+  await page.click('#dream-close');
+  await page.click('#today');
+  assert.equal(await page.inputValue('#hq-title'),'');
+  assert.equal(await page.inputValue('#hq-notes'),'');
+  await page.fill('#hq-title','Mission B');
+  await page.click('#hq-editor-close');
+  await menuAction(page, '#review-open');
+  assert.equal(await page.inputValue('#review-wins'),'');
+  await page.click('#review-close');
+  await signOut(page);
+  assert.doesNotMatch(JSON.stringify(rows.get(users[1].id)),/Private|Unassigned/);
+  assert.doesNotMatch(JSON.stringify(rows.get(users[0].id)),/Mission B/);
+
+  await signIn(page);
+  assert.equal(await page.textContent('#daily-name'),'Private quest A');
+  await menuAction(page, '#review-open');
+  assert.equal(await page.inputValue('#review-wins'),'Private review A');
+  await page.click('#review-close');
+  await page.click('#hq-canvas .hq-camera');
+  await page.waitForFunction(() => document.getElementById('dream-photo').naturalWidth > 0);
+  page.once('dialog', dialog => dialog.accept());
+  await page.click('#dream-delete-photo');
+  await page.waitForSelector('#dream-add-photo:enabled');
+  assert.equal(photos.size,0);
+});
+
+test('sign-out in a second tab hides the open editor and resets all private state', async t => {
+  const page = await openPlanner(t);
+  await page.click('#today');
+  await page.fill('#hq-title','Tab one');
+  await saved(page);
+  const other = await page.context().newPage();
+  other.setDefaultTimeout(6000);
+  await other.goto(page.url());
+  await other.waitForSelector('#today');
+  await signOut(other);
+  await page.waitForSelector('#auth-form');
+  assert.ok(await page.isHidden('#hq-editor-dialog'));
+  assert.equal(await page.inputValue('#hq-title'),'');
+  assert.equal(await page.evaluate(() => typeof window.LQEditor),'undefined');
+});
+
+test('failed account verification and failed or unowned snapshots leave the app locked', async t => {
+  const page = await openPlanner(t,false);
+  const state = page.fixture;
+  state.rejectUser = true;
+  await page.fill('#lqc-email',users[0].email);
+  await page.fill('#lqc-pass','example-password');
+  await page.click('#lqc-signin');
+  await page.waitForSelector('#auth-retry');
+  assert.ok(!state.requests.some(r => r.endpoint.startsWith('/rest/')));
+  assert.ok(await page.isHidden('#today'));
+  state.rejectUser = false;
+  state.failLoad = true;
+  await page.reload();
+  await page.waitForSelector('#auth-retry');
+  assert.equal(await page.evaluate(() => typeof window.LQEditor),'undefined');
+  state.failLoad = false;
+  const user_id = users[0].id;
+  const payload = blank();
+  payload.photos.push({path:users[1].id + '/photos/private.jpg'});
+  state.rows.set(user_id,{user_id, payload,updated_at:'2026-01-14T00:00:00.000Z'});
+  await page.reload();
+  await page.waitForSelector('#auth-retry');
+  assert.ok(await page.isHidden('#today'));
+  assert.ok(!state.requests.some(r => r.endpoint.startsWith('/storage/')));
+  assert.ok(!state.requests.some(r => r.endpoint.startsWith('/rest/') && r.method !== 'GET'));
+});
+
+test('failed saves can retry and stale edits cannot overwrite another device', async t => {
+  const page = await openPlanner(t);
+  const state = page.fixture;
+  state.failSave = true;
+  await page.click('#today');
+  await page.fill('#hq-title','First edit');
+  await page.waitForSelector('#hq-save.save-error');
+  assert.equal(state.rows.size,0);
+  state.failSave = false;
+  await saved(page);
+  const row = state.rows.get(users[0].id);
+  assert.match(JSON.stringify(row), /First edit/);
+  row.updated_at = '2026-01-20T14:05:01.500Z';
+  await page.fill('#hq-title','Stale edit');
+  await page.waitForSelector('#hq-save.save-error');
+  assert.match(await page.textContent('#hq-save'),/newer version/);
+  assert.doesNotMatch(JSON.stringify(state.rows.get(users[0].id)),/Stale edit/);
+});
+
+test('signup and password recovery requests do not open a planner without a verified session', async t => {
+  const page = await openPlanner(t,false);
+  await page.click('#lqc-signup');
+  await page.fill('#lqc-email',users[0].email);
+  await page.fill('#lqc-pass','example-password');
+  await page.click('#lqc-signin');
+  await page.waitForSelector('#auth-status:has-text("confirmation link")');
+  assert.equal(await page.inputValue('#lqc-pass'),'');
+  await page.click('#lqc-forgot');
+  await page.click('#lqc-signin');
+  await page.waitForSelector('#auth-status:has-text("reset link")');
+  assert.ok(await page.isHidden('#today'));
+  assert.ok(!page.fixture.requests.some(r => r.endpoint.startsWith('/rest/')));
+});
+
+test('a password recovery link opens the password form before loading a roadmap', async t => {
+  const page = await openPlanner(t,false);
+  const {access_token,refresh_token} = session(users[0]);
+  const params = new URLSearchParams({type:'recovery',access_token,refresh_token,expires_in:3600,token_type:'bearer'});
+  await page.goto('https://quest.test/index.html?reset=1#' + params);
+  await page.waitForSelector('#lqc-signin:has-text("Update password")');
+  assert.ok(await page.isHidden('#today'));
+  assert.ok(!page.fixture.requests.some(r => r.endpoint.startsWith('/rest/')));
+  await page.fill('#lqc-pass','new-example-password');
+  await page.click('#lqc-signin');
+  await page.waitForSelector('#today');
+  assert.ok(page.fixture.requests.some(r => r.endpoint === '/auth/v1/user' && r.method === 'PUT'));
+});
 
 test('launch previews today without creating plans and the daily checklist survives reload', async t => {
   const page = await openPlanner(t);
@@ -53,6 +231,7 @@ test('launch previews today without creating plans and the daily checklist survi
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
     assert.ok(await page.isVisible('#hq-canvas .hq-camera'));
   }
+  assert.equal(page.fixture.rows.size, 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('lifequest-user-roadmap-v1')), null);
   assert.equal(await page.evaluate(() => localStorage.getItem('lifequest-user-hierarchy-v1')), null);
   await page.setViewportSize({width:390,height:844});
@@ -82,7 +261,7 @@ test('launch previews today without creating plans and the daily checklist survi
   await page.click('#hq-done');
   assert.equal(await page.textContent('#quest-count'), '1 of 2 complete');
   await page.click('#hq-editor-close');
-  await page.reload();
+  await reloadPlanner(page);
   assert.match(await today.getAttribute('aria-label'), /Morning routine, 15 Jan, Today, Completed/);
   assert.equal(await page.textContent('#daily-count'), '✓ 1/2');
   await today.tap();
@@ -101,16 +280,16 @@ test('launch previews today without creating plans and the daily checklist survi
 
 test('legacy years import without taking focus and the home map follows local midnight', async t => {
   const page = await openPlanner(t);
-  await page.evaluate(() => {
-    localStorage.removeItem('lifequest-user-roadmap-migrated-v1');
-    localStorage.setItem('lifequest-custom-milestones-v1', JSON.stringify([
-      {year:2024, name:'First year', id:'first'},
-      {year:2025, name:'Second year', id:'second'}
-    ]));
-  });
+  const payload = blank();
+  payload.locals['lifequest-custom-milestones-v1'] = JSON.stringify([
+    {year:2024, name:'First year', id:'first'},
+    {year:2025, name:'Second year', id:'second'}
+  ]);
+  const user_id = users[0].id;
+  page.fixture.rows.set(user_id,{user_id, payload,updated_at:'2026-01-15T10:00:00Z'});
   await page.clock.setFixedTime(new Date('2026-12-31T23:59:00+05:30'));
-  await page.reload();
-  await page.waitForFunction(() => localStorage.getItem('lifequest-user-roadmap-migrated-v1') === 'true');
+  await reloadPlanner(page);
+  await page.waitForFunction(() => window.LQAccount.getItem('lifequest-user-roadmap-migrated-v1') === 'true');
   assert.deepEqual(await page.locator('.chapter small').allTextContents(), ['2024','2025']);
   const current = page.locator('#hq-canvas [aria-current=true]');
   assert.match(await current.getAttribute('aria-label'), /31 Dec, Today/);
@@ -173,7 +352,7 @@ test('the shared trail preserves the year, month and quest progress across level
   await menuAction(page, '#hq-crumbs button:has-text("2026 months")');
   assert.match(await current.getAttribute('aria-label'), /February, 2026, 1 of 1 quest/);
   assert.equal(await page.textContent('#percent'), '100%');
-  await page.reload();
+  await reloadPlanner(page);
   assert.match(await calendarStop.getAttribute('aria-label'), /15 Jan, Today/);
   assert.equal(await page.textContent('#daily-count'), '0 quests');
   await menuAction(page, '#chapters .chapter.active');
@@ -181,7 +360,7 @@ test('the shared trail preserves the year, month and quest progress across level
   assert.match(await months.nth(1).getAttribute('aria-label'), /1 of 1 quest/);
 });
 
-test('camera buttons open separate galleries and signed-out photos stay private', async t => {
+test('camera buttons open separate galleries for the signed-in account', async t => {
   const page = await openPlanner(t);
   await page.setViewportSize({width:390,height:844});
   async function camera(selector, level) {
@@ -189,12 +368,9 @@ test('camera buttons open separate galleries and signed-out photos stay private'
     assert.equal(await page.textContent('#dream-label'), level + ' photos');
     assert.ok(await page.isHidden('#hq-editor-dialog'));
     assert.ok(await page.isHidden('#dream-photo'));
-    assert.ok(await page.isVisible('#dream-sign-in'));
+    await page.waitForSelector('#dream-add-photo:enabled');
   }
   await camera('#hq-canvas .hq-camera', 'Day');
-  await page.click('#dream-sign-in');
-  assert.ok(await page.isVisible('#lifequest-cloud-dialog'));
-  await page.click('#lqc-close');
   await page.click('#dream-close');
   assert.equal(await page.locator('#chapters button').count(), 0);
   await createYear(page, 2026);
@@ -246,7 +422,7 @@ test('the menu keeps settings and year management available on small screens', a
   page.once('dialog', dialog => dialog.accept());
   await page.click('#year-delete');
   assert.deepEqual(await page.locator('.chapter small').allTextContents(), ['2030']);
-  await page.reload();
+  await reloadPlanner(page);
   assert.ok(await page.locator('html.night-mode').count());
   assert.deepEqual(await page.locator('.chapter small').allTextContents(), ['2030']);
   assert.match(await page.getAttribute('#hq-canvas [aria-current=true]', 'aria-label'), /15 Jan, Today/);
@@ -273,7 +449,7 @@ test('map themes retain the selected stop, use matching routes and respect reduc
   assert.match(await background(), /mission-trail\.png/);
   assert.equal(await selected(), stop);
   assert.ok(await page.isHidden('.battle-weather'));
-  await page.reload();
+  await reloadPlanner(page);
   await menuAction(page, '#chapters .chapter.active');
   assert.match(await background(), /mission-trail\.png/);
 
@@ -281,7 +457,7 @@ test('map themes retain the selected stop, use matching routes and respect reduc
   await page.check('[name=scenery][value=battlefield]');
   assert.equal(await pathData(), road);
   await page.uncheck('#map-effects');
-  await page.reload();
+  await reloadPlanner(page);
   assert.ok(await page.isHidden('.battle-weather'));
   await menuAction(page, '#map-theme-open');
   await page.check('#map-effects');

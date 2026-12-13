@@ -1,4 +1,14 @@
-# Life Quest — Maps, photos and cloud backup
+# Life Quest — Maps and private accounts
+
+## Sign in
+
+Sign in with your email and password. Choose **Create account** if you are new and follow the email confirmation link if prompted. **Forgot password?** sends a link to choose a new password. On a shared device, use **Menu → Account → Sign out** before leaving.
+
+Life Quest loads the account's existing Supabase snapshot after verifying the session. A new account starts with an empty roadmap. A network or verification failure keeps the planner locked. Use **Try again** to reconnect.
+
+Changes save automatically. **Menu → Account** shows the signed-in email and save status. If saving fails, keep the tab open, reconnect and choose **Save now**. If a different device has saved a newer version, copy any edits you need before you choose **Reload saved version**. Closing the tab can lose unsaved edits.
+
+Older versions stored unassigned plans and photos directly in the browser. Life Quest leaves those files untouched. It cannot determine their owner, so it never imports them into a signed-in account. If you need to recover older work that was never backed up, preserve the original browser profile until ownership can be established.
 
 ## Plan your day
 
@@ -6,9 +16,9 @@ The map starts at today's stop. Your browser's local date determines which missi
 
 - **Today** opens the Daily Mission. Set a mission name, add quests or tap **Complete**. Opening a day or week plan adds its year if missing.
 - **+ Add** creates any year from 1900 through 2200 with all twelve months. The mission name is optional.
-- **Menu** opens the sidebar. Choose **This week** for nearby days, open the parent month or week map, or select a saved year. Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and local photos. The Daily Review journal keeps its entries.
+- **Menu** opens the sidebar. Choose **This week** for nearby days, open the parent month or week map, or select a saved year. Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and photos. The Daily Review journal keeps its entries.
 - Drag, swipe or scroll along the trail. A crown marks a year, a sunrise marks a month, a summit marks a week and a compass marks a day. Completed stops show a check mark.
-- Tap a stop to open its plan. Choose **Explore months** from a year, **Explore weeks** from a month or **Explore days** from a week. Changes save in the browser. Expand **More options** for objectives, descriptions, notes, photos and Google Calendar.
+- Tap a stop to open its plan. Choose **Explore months** from a year, **Explore weeks** from a month or **Explore days** from a week. Expand **More options** for objectives, descriptions, notes, photos and Google Calendar.
 - On the year map, **Menu → World view** shows all saved years, or all twelve months if you have one year. **Find me** returns to the selected stop.
 - **Menu → Theme** switches all four maps between **Battlefield** and **Forest**. Battlefield is the default. Turn off **Rain, smoke and embers** to keep the image still. The map also honors the device's reduced motion setting. The menu includes the day and night switch.
 - Add quests and check them off as you finish. Open **Details** for a description and photos. Earlier extra milestones appear as quests with their original photos.
@@ -17,48 +27,34 @@ The map starts at today's stop. Your browser's local date determines which missi
 
 ## Add and view photos
 
-1. Select **Menu → Cloud sign in** or use **Sign in for photos** inside a gallery.
+1. Sign in to the account that owns the photos.
 2. Tap the camera beside a year, month, week or day. You can also use **More options → Photos** inside a plan.
 3. Choose **Add photos** and select one or more pictures. Each stop holds up to 10 photos. New uploads are saved as JPEG images with a maximum long edge of 1800 pixels.
 4. Use the arrows beside the date to change stops. The arrows below the picture change photos within the current stop. **Delete photo** removes the displayed picture after confirmation.
 
 ## Run the app
 
-Keep the project files together, including `assets/battlefield-trail.png` and `assets/mission-trail.png`. Serve the folder with a static web server or use the existing hosted site. No build step is required. Use the same browser profile and URL to keep access to local data.
+Serve this directory over HTTPS or on localhost. Keep the files together, including the two map images and the Supabase browser SDK under `vendor/`. The app needs network access to Supabase. No build step is required.
 
-Keep the script order in `index.html`. The cloud scripts initialize authentication. `milestone-model.js` normalizes quests and counts completed work. `map-theme.js` sets the scenery and lighting before `trail.js` draws the corresponding route at all four levels. `app.js` supplies the roadmap, local plans and photo storage. `dream-gallery.js` handles the shared viewer and `viewer-layout.js` runs the shared editor. `roadmap-manager.js`, `month-visions.js` and `hierarchy.js` connect the map controls.
-
-Planning works locally. Photo controls require a signed-in session. Signing out hides photos and leaves browser copies in place. Use **Save to Cloud** to back up changes.
+The bundled Supabase SDK is the unmodified `dist/umd/supabase.js` from `@supabase/supabase-js@2.120.0` under its accompanying MIT license. The SDK persists the authentication session. The planner keeps private working data in memory. After [Supabase verifies the user](https://supabase.com/docs/reference/javascript/auth-getuser), `cloud-sync.js` loads the account through `account-data.js` and starts the scripts in `#planner-scripts` in order. A session change discards the page's private state.
 
 ## Check the app locally
 
-Run `node --test tests/planner.test.cjs` for the planner tests. With Playwright and Chromium installed, run `node --test tests/trail.browser.cjs` to check map navigation and saved progress in a temporary browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
+Run `node --test tests/planner.test.cjs`. With Playwright and Chromium installed, run `node --test tests/trail.browser.cjs`. Set `CHROMIUM_PATH` to use a specific Chromium executable. The browser suite uses the bundled SDK with an isolated HTTP fixture for Auth, PostgREST and Storage. Tests never sign in to production.
 
-## Cloud setup for sign-in and backups
+## Configure a new Supabase project
 
-1. Create a Supabase project at https://supabase.com/dashboard.
-2. Open Supabase **SQL Editor** and execute **supabase-setup.sql once**. This creates a single per-user snapshot table, enables Row Level Security (RLS), and creates a private photo bucket with access limited to each signed-in user.
-3. Find your project URL and the **publishable key** in Supabase API settings. In `cloud-config.js`, replace the placeholders:
-
-```js
-window.LIFEQUEST_CLOUD_CONFIG = {
-  url: 'https://YOUR-PROJECT.supabase.co',
-  publishableKey: 'YOUR-PUBLISHABLE-KEY'
-};
-```
-
-Never put a Supabase secret key, `service_role` key, or database password in HTML/JS.
-
-4. Open Life Quest and choose **Menu → Cloud sign in**. Create an account if needed, confirm your email if prompted, and sign in. Open **Menu → Cloud** to save or restore your data.
-5. Synchronization is **manual in this version**. Save after changing data; restore on the other device **before editing there** to avoid overwriting newer work. The Restore action is destructive to the local browser's current data, with a confirmation prompt.
-6. Use VS Code Live Server (or a hosted HTTPS page) for reliable cloud usage. **`file:///...` and `http://localhost:5500` are different storage origins:** data saved under one will not be visible under the other. Cloud backup (from the original origin) or exporting browser data is necessary when changing origins.
-7. Large images may exceed your Supabase project's individual upload/bucket limits. The cloud UI reports errors rather than claiming a backup succeeded.
+1. Enable email sign-in and configure the Site URL and [allowed redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) for your deployment and any local testing origins.
+2. Run `supabase-setup.sql` once in the SQL editor for a new project. Existing installations with the owner policies and private bucket can keep the same schema.
+3. Set the project URL and publishable key in `cloud-config.js`. Keep service-role keys, secret keys and database passwords out of the web app.
+4. Verify [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) on `public.lifequest_snapshots`. Only authenticated users can read, create or update their own row. The app also filters reads and updates by the verified ID. Updates must match the previously loaded `updated_at` value.
+5. Verify the `lifequest-photos` bucket is private. The [Storage policies](https://supabase.com/docs/guides/storage/security/access-control) must restrict all four object operations to the user's UUID as the first folder. Check for other permissive policies when sharing a Supabase project.
 
 ## Photo storage
 
-The shared viewer reads the original single photos and the newer galleries. No migration is required.
+Photos load on demand from Supabase Storage. New images use a random path within the owner’s folder. Existing v1 snapshots retain these logical gallery keys.
 
-| Stop | IndexedDB database and store | Gallery key prefix |
+| Stop | Legacy gallery namespace | Gallery key prefix |
 | --- | --- | --- |
 | Year | `lifequest-hierarchy-photos-v1` / `photos` | `year-gallery:YYYY:` |
 | Month | `lifequest-month-vision-images` / `images` | `gallery:YYYY_M:` (January is 0) |
@@ -66,4 +62,4 @@ The shared viewer reads the original single photos and the newer galleries. No m
 | Day | `lifequest-hierarchy-photos-v1` / `photos` | `gallery:day:YYYY-MM-DD:` |
 | Quest | `lifequest-hierarchy-photos-v1` / `photos` | `gallery:goal:ID:` |
 
-The weekly number is the calendar row within the selected month. Cloud backup includes the existing IndexedDB stores and Life Quest data in localStorage.
+The weekly number is the calendar row within the selected month. The app removes storage objects only after the snapshot update succeeds.

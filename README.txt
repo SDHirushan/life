@@ -1,5 +1,8 @@
 LIFE QUEST — ROADMAP AND DAILY PLANNER
 
+Sign in with your email and password to load your Supabase roadmap.
+Use Menu → Account → Sign out on shared devices.
+
 Life Quest opens on today's stop. The top bar shows your next unfinished
 quest and today's progress. Opening the map does not create a saved year.
 
@@ -10,7 +13,7 @@ quest and today's progress. Opening the map does not create a saved year.
   parent map or select a saved year. Use ⋮ to edit or delete a year.
 - Tap a stop to edit its mission. Use Explore months, Explore weeks or
   Explore days to go deeper. Drag or swipe to move along the trail.
-- Use the camera beside a stop for photos. Sign in to view or add up to
+- Use the camera beside a stop for photos. View or add up to
   10 photos per stop or quest.
 - Add quests and tick them off. Details holds each quest's description
   and photos. Your previous extra milestones appear in the same list.
@@ -18,12 +21,14 @@ quest and today's progress. Opening the map does not create a saved year.
   Menu shows overall progress and completed missions.
 - More options holds notes, descriptions, photos and Google Calendar.
   For a day it also includes the Daily Review journal for that date.
-- Menu also holds Daily Review, Theme, night mode, Cloud and Help.
+- Menu also holds Daily Review, Theme, night mode, Account and Help.
   Theme lets you choose Battlefield or Forest and turn off weather effects.
 
-Keep the application files and assets together. Open index.html or serve
-the folder with a static web server. Use the same browser profile and URL
-to access your local plans.
+Changes save automatically to your account. If a save fails, leave the tab
+open and use Menu → Account → Save now after reconnecting. Existing cloud
+backups load automatically. Older browser-only data stays separate because
+it has no verified owner.
 
-See INSTALL-AND-CODE-GUIDE.md for photo storage and Supabase setup.
-Cloud Save and Restore are manual. Keep secret keys out of frontend files.
+Serve the folder over HTTPS or localhost with the vendor and assets folders.
+See INSTALL-AND-CODE-GUIDE.md for Supabase setup and account recovery.
+Keep secret keys out of frontend files.

@@ -86,7 +86,7 @@
             // This lets us migrate gradually without losing data.
             legacy: record.legacy || null,
 
-            // Photos remain in IndexedDB.
+            // Existing gallery keys remain valid in account snapshots.
             photoGallery: record.photoGallery || null
         };
     }

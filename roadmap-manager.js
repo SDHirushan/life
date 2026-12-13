@@ -63,11 +63,11 @@
 
   async function migrateLegacyCustomYears() {
     const migrationKey = 'lifequest-user-roadmap-migrated-v1';
-    if (localStorage.getItem(migrationKey) === 'true' || window.LQRoadmap.hasYears) return;
+    if (window.LQAccount.getItem(migrationKey) === 'true' || window.LQRoadmap.hasYears) return;
 
     let legacyItems = [];
     try {
-      const value = JSON.parse(localStorage.getItem('lifequest-custom-milestones-v1') || '[]');
+      const value = JSON.parse(window.LQAccount.getItem('lifequest-custom-milestones-v1') || '[]');
       if (Array.isArray(value)) legacyItems = value;
     } catch (error) {
       console.warn('Previously saved custom milestones could not be read.', error);
@@ -81,10 +81,7 @@
       grouped.get(year).push(item);
     });
 
-    if (!grouped.size) {
-      localStorage.setItem(migrationKey, 'true');
-      return;
-    }
+    if (!grouped.size) return;
 
     // Load every legacy year before the first photo read yields control.
     // Finishing the migration must leave the user's current map in place.
@@ -128,7 +125,7 @@
       }
     }
 
-    localStorage.setItem(migrationKey, 'true');
+    window.LQAccount.setItem(migrationKey, 'true');
   }
 
   migrateLegacyCustomYears();

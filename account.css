@@ -1,0 +1,58 @@
+/* The authentication screen is the only visible content until the account is verified. */
+#auth-screen {
+    position:fixed;
+    inset:0;
+    overflow:auto;
+    display:flex;
+    padding:clamp(14px,4vw,38px);
+    background:linear-gradient(115deg,#060b12a6,#0a101839 66%,#070b1280),
+        var(--trail-art) center 60%/cover;
+}
+.auth-panel {
+    margin:auto;
+    width:min(100%,408px);
+    padding:clamp(22px,5vw,34px);
+    border:1px solid #ffd89d54;
+    border-radius:20px;
+    background:linear-gradient(150deg,#1a242ff5,#0d1219f7);
+    backdrop-filter:blur(16px);
+    box-shadow:0 20px 60px #0009;
+}
+.auth-panel .brand {display:flex;line-height:1.1;margin-bottom:28px}
+.auth-panel .brand span {font-size:15px;letter-spacing:3px}
+.auth-panel h1 {font-size:26px;margin-bottom:8px}
+.auth-panel label:not([hidden]) {display:block;margin-top:18px;font-size:13px;color:#e0e4e7}
+.auth-panel input {
+    display:block;
+    width:100%;
+    margin-top:7px;
+    padding:12px 14px;
+    border:1px solid #495763;
+    border-radius:9px;
+    background:#0c121b;
+    color:white;
+    font:inherit;
+    font-size:16px;
+}
+.auth-panel input:focus {outline:2px solid var(--gold);outline-offset:1px}
+.auth-panel .primary {font-size:15px;min-height:46px}
+.auth-panel button:disabled,#lifequest-cloud-dialog button:disabled {cursor:wait;opacity:.65}
+.auth-actions {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}
+.auth-actions button {font-size:13px;background:none;border:0;color:var(--gold);padding:12px 0}
+.auth-actions button:hover {text-decoration:underline}
+#auth-status,#lqc-status {font-size:13px;line-height:1.55;color:#c1cfdf;margin:10px 0 0;overflow-wrap:anywhere}
+#auth-status:empty {display:none}
+#lifequest-cloud-dialog {padding:24px}
+#account-title {font:700 22px Manrope,sans-serif;margin:0 0 12px}
+#lqc-user {overflow-wrap:anywhere}
+#lqc-status {margin:12px 0 20px}
+#lifequest-cloud-dialog button:not(.close) {background:var(--panel);margin:3px;padding:11px 13px}
+#lqc-signout {color:#ffc08b}
+#auth-status.error,#lqc-status.error,#hq-save.save-error,#review-status.save-error {color:#ffb7a9}
+#lifequest-cloud-open.error {color:#ffd1b9;border-color:#ff9d70}
+#lqc-backup[hidden],#lqc-reload[hidden] {display:none}
+@media (max-height:550px) {
+    .auth-panel {padding-block:16px}
+    .auth-panel .brand {margin-bottom:12px}
+    .auth-panel label:not([hidden]) {margin-top:10px}
+}

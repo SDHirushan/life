@@ -40,8 +40,10 @@
 
   function save() {
     const ok = active.save();
-    status.textContent = ok ? 'Saved ✓' : 'Could not save. Check browser storage.';
-    status.classList.toggle('save-error', !ok);
+    if (!ok) {
+      status.textContent = 'Could not save. Check your account.';
+      status.classList.add('save-error');
+    }
     return ok;
   }
 

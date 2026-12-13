@@ -5,7 +5,7 @@ create table if not exists public.lifequest_snapshots (
   updated_at timestamptz not null default now()
 );
 alter table public.lifequest_snapshots enable row level security;
-revoke all on public.lifequest_snapshots from anon, authenticated;
+revoke all on public.lifequest_snapshots from public, anon, authenticated;
 grant select, insert, update on public.lifequest_snapshots to authenticated;
 
 create policy "Own lifequest read" on public.lifequest_snapshots
@@ -18,7 +18,7 @@ create policy "Own lifequest edit" on public.lifequest_snapshots
 
 insert into storage.buckets (id, name, public)
 values ('lifequest-photos', 'lifequest-photos', false)
-on conflict (id) do nothing;
+on conflict (id) do update set public = false;
 
 -- Each photo's first path segment MUST be its user's auth UUID.
 create policy "Lifequest photos read" on storage.objects
