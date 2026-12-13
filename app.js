@@ -109,19 +109,12 @@ function getYearChapterName(i) {
 function getYearChapterTitle(i) {
   return (yearData[i] && yearData[i].customTitle !== undefined && yearData[i].customTitle.trim()) ? yearData[i].customTitle : (chapters[i]?.title || '');
 }
-function getYearChapterImage(i) {
-  return (yearData[i] && yearData[i].image) || '';
-}
 
 // ========================================
 // MULTIPLE PHOTO STORAGE FOR YEAR MILESTONES
 // ========================================
 
 const YEAR_PHOTO_DB = 'lifequest-hierarchy-photos-v1';
-
-function hasYearChapterImage(i) {
-  return Boolean(getYearChapterImage(i) || yearData[i]?.hasGalleryPhotos);
-}
 
 function yearPhotoPrefix(i) {
   return `year-gallery:${chapters[i].year}:`;
@@ -443,9 +436,25 @@ async function removeGalleries(specs) {
   }
 }
 
+function localDateKey(date = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function renderDailyProgress() {
+  const plan = hierarchyState['day:' + localDateKey()];
+  const {done, total} = planProgress(plan ? [plan] : []);
+  const next = plan?.tasks.find(task => !task.done);
+  $('daily-name').textContent = next?.text || (total ? "Today's quests done" : "Today's mission");
+  $('daily-name').title = $('daily-name').textContent;
+  $('daily-count').textContent = (plan?.done ? '✓ ' : '') + (total ? `${done}/${total}` : '0 quests');
+  $('daily-bar').style.width = (total ? 100 * done / total : 0) + '%';
+}
+
 // Only authored quests contribute to the percentage. Stop flags are independent
 // so checking off a day cannot double-count its finished quests.
 function renderProgress() {
+  renderDailyProgress();
   const groups = [
     ['year', yearData],
     ['month', Object.values(savedAnnual)],
@@ -503,15 +512,18 @@ yearMenu.addEventListener('beforetoggle', event => {
 });
 $('year-edit').onclick = () => {
   yearMenu.hidePopover();
+  menu.close();
   selectRoadmapYear(menuYear);
   window.LQEditor.year(selectedYearIdx);
 };
 $('year-delete').onclick = () => {
   yearMenu.hidePopover();
+  menu.close();
   deleteRoadmapYear(chapters.findIndex(c => c.year === menuYear));
 };
 
 function renderNav() {
+  $('empty-roadmap').hidden = chapters.length > 0;
   const list = $('chapters');
   const previousFocus = list.contains(document.activeElement);
   list.replaceChildren();
@@ -553,39 +565,28 @@ function renderNav() {
   revealSelectedYear();
 }
 
-// The year list scrolls vertically beside the map and horizontally on phones.
+// Keep the selected year visible inside the drawer's scrollable list.
 function revealSelectedYear() {
   const list = $('chapters');
   const row = list.querySelector('.active')?.parentElement;
   if (!row) return;
   const bounds = list.getBoundingClientRect();
   const item = row.getBoundingClientRect();
-  if (item.left < bounds.left) list.scrollLeft += item.left - bounds.left;
-  else if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right;
   if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
   else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
 }
 new ResizeObserver(revealSelectedYear).observe($('chapters'));
 
 const stopsPerYear = MONTH_FULL.length + 1;
-const roadmapTrail = window.LQTrail.create($('map'), $('overview'), {
-  sectionSize: stopsPerYear,
-  onCenter(stop, view) {
-    const photos = $('hq-photo-month');
-    photos.hidden = view === 'world';
-    if (view === 'world') {
-      $('location').textContent = 'My roadmap';
-      $('maptitle').textContent = chapters.length + ' years';
-      return;
-    }
-    const month = stop.month ?? 0;
-    $('location').textContent = view === 'focus' && stop.kind === 'month'
-      ? MONTH_FULL[month] + ' ' + stop.year : 'Year ' + stop.year;
-    $('maptitle').textContent = view === 'months' ? '12 months' : stop.caption;
-    photos.title = 'Photos for ' + MONTH_FULL[month] + ' ' + stop.year;
-    photos.onclick = () => window.LQMonthVisions.openMonth(stop.year, month);
-  }
-});
+const roadmapTrail = window.LQTrail.create($('map'), $('overview'), {sectionSize: stopsPerYear});
+
+// Both maps share the same toolbar, menu, and weather canvas.
+function showCalendar(active) {
+  document.body.classList.toggle('hq-active', active);
+  $('map').hidden = active;
+  $('recenter').hidden = false;
+  $('hq-canvas').hidden = $('calendar-nav').hidden = !active;
+}
 
 // Each period includes quests in its descendants. Index the saved weeks and
 // days once, without creating empty plans for every month visited on the map.
@@ -615,28 +616,31 @@ function roadmapStops() {
         kind: 'month', year, month, title,
         date: title === fullName ? String(year) : fullName + ' ' + year,
         compact: fullName,
-        caption: getMonthChapterTitle(year, month) || name,
         highlight: year === now.getFullYear() && month === now.getMonth() ? 'Now' : '',
         counts: progress, done: record?.done,
-        photos: record?.image || record?.hasGalleryPhotos,
-        open: () => window.LQMonthVisions.openMonth(year, month)
+        open() {
+          selectMonthChapter(month, year);
+          window.LQEditor.month(year, month);
+        },
+        openPhotos: () => window.LQMonthVisions.openMonth(year, month)
       };
     });
     return [{
       kind: 'year', year, title: name, compact: String(year),
       date: name === 'Year ' + year ? '12 months' : 'Year ' + year,
-      caption: getYearChapterTitle(i) || (name === 'Year ' + year ? '12 months' : name), counts,
-      done: yearData[i].done, photos: hasYearChapterImage(i),
-      open: () => openDreamScene(i)
+      counts, done: yearData[i].done,
+      open() {
+        selectYearChapter(i);
+        window.LQEditor.year(i);
+      },
+      openPhotos: () => openDreamScene(i)
     }, ...months];
   });
 }
 
 function renderRoadmap(view = 'focus') {
-  const empty = !chapters.length;
-  $('empty-roadmap').hidden = !empty;
-  $('region-tag').hidden = $('recenter').hidden = $('map-instructions').hidden = empty;
-  if (empty) $('hq-photo-month').hidden = true;
+  if (!chapters.length) return window.LQHierarchy.focusToday();
+  showCalendar(false);
   renderNav();
   const index = selectedYearIdx * stopsPerYear + (selectedMonthIdx === null ? 0 : selectedMonthIdx + 1);
   roadmapTrail.show(roadmapStops(), index, view);
@@ -679,7 +683,7 @@ function addRoadmapYear(details) {
   yearData.splice(0, yearData.length, ...records.map(record => record.data));
 
   persistYearRoadmap();
-  selectRoadmapYear(year);
+  if (details.select !== false) selectRoadmapYear(year);
   window.dispatchEvent(new Event('lifequest:roadmap-change'));
   if (!details.silent) toast(`Year ${year} added with 12 months.`);
   return chapter;
@@ -751,8 +755,6 @@ window.LQRoadmap = {
     while (chapters.some(chapter => Number(chapter.year) === year)) year++;
     return year;
   },
-  get firstYear() { return chapters.length ? Number(chapters[0].year) : null; },
-  get lastYear() { return chapters.length ? Number(chapters[chapters.length - 1].year) : null; },
   get hasYears() { return chapters.length > 0; }
 };
 function toast(s) {
@@ -763,23 +765,27 @@ function toast(s) {
 }
 
 
-// This introduction belongs to the current browser, not a cloud backup.
-try {
-  const key = 'lq-welcome-seen-v1';
-  $('welcome').hidden = localStorage.getItem(key) === 'true';
-  localStorage.setItem(key, 'true');
-} catch {
-  $('welcome').hidden = chapters.length > 0;
-}
-$('dismiss-welcome').onclick = () => { $('welcome').hidden = true; };
-window.addEventListener('lifequest:roadmap-change', () => { $('welcome').hidden = true; });
-
-// Help & Controls
+const menu = $('menu');
+$('menu-open').onclick = () => {
+  renderProgress();
+  menu.showModal();
+  menu.scrollTop = 0;
+  revealSelectedYear();
+};
+// Dismiss the drawer before opening another dialog or changing maps.
+// Year options use a nested popover and stay inside the drawer until chosen.
+menu.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button && !button.matches('.year-options, #year-menu button')) menu.close();
+  if (event.target === menu) {
+    const rect = menu.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) menu.close();
+  }
+}, true);
 $('help').onclick = () => $('help-dialog').showModal();
 $('close-help').onclick = $('start').onclick = () => $('help-dialog').close();
-
-$('recenter').onclick = () => roadmapTrail.center();
-renderRoadmap();
+$('recenter').onclick = () => $('map').hidden ? window.LQHierarchy.center() : roadmapTrail.center();
 
 /* Daily Review Journal */
 (() => {
@@ -807,14 +813,7 @@ renderRoadmap();
     reviews = {};
   }
 
-  // Format a date as YYYY-MM-DD
-  function localDate(date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
-  }
+  const localDate = localDateKey;
 
   // Display the review for the selected date
   function showReview() {

@@ -10,54 +10,14 @@
   const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   const WD_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const pad = n => String(n).padStart(2,'0');
-  const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const dateKey = localDateKey;
   const localDate = (y,m,d) => new Date(y,m,d,12);
   const addDays = (d,n) => localDate(d.getFullYear(),d.getMonth(),d.getDate()+n);
   const inMonth = (d,y,m) => d.getFullYear() === y && d.getMonth() === m;
   const dateCaption = d => `${pad(d.getDate())} ${MONTHS[d.getMonth()].slice(0,3)}`;
   const calendarLink = (d, view='day') => `https://calendar.google.com/calendar/u/0/r/${view}/${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
-  function entry(key) {
-    return hierarchyState[key] ??= {title:'',description:'',notes:'',done:false,tasks:[]};
-  }
-
-  const overlay=document.createElement('section');
-  overlay.className='hq-overlay'; overlay.id='hq-overlay'; overlay.hidden=true;
-  overlay.setAttribute('aria-label','Life Quest weekly and daily maps');
-  overlay.innerHTML=`
-    <div class="hq-header">
-      <div class="hq-brand"><span>✧ LIFE QUEST</span><small id="hq-path">WEEK ROAD</small></div>
-      <div class="hq-crumbs" id="hq-crumbs"></div>
-      <button id="hq-today" class="today-button" type="button">Today</button>
-      <button id="hq-edit-stop" type="button">Edit details</button>
-      <button id="hq-back" type="button">← Back</button>
-      <button id="hq-exit" type="button">✕ Close</button>
-    </div>
-    <div class="hq-layout">
-      <aside class="hq-sidebar">
-        <h2 id="hq-side-title"></h2>
-        <p id="hq-side-sub"></p>
-        <div class="hq-progress"><div id="hq-progress-bar"></div></div>
-        <div id="hq-progress-label" class="hq-sublabel"></div>
-        <nav id="hq-list" aria-label="Choose week or day"></nav>
-        <button id="hq-month-vision" type="button">Month photos</button>
-      </aside>
-      <div class="hq-map-wrap">
-        <div id="hq-canvas" role="group" aria-label="Travel along the trail"></div>
-        <div class="hq-map-hud"><strong id="hq-map-title"></strong></div>
-        <button class="hq-overview" id="hq-overview" type="button" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/>
-          </svg>
-          <span>World view</span>
-        </button>
-        <div class="hq-map-hint" id="hq-map-hint"></div>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-  const get = id => overlay.querySelector('#'+id);
-  const trail = window.LQTrail.create(get('hq-canvas'), get('hq-overview'));
-  const roadmap = document.querySelectorAll('body > header, body > main');
+  const trail = window.LQTrail.create(by('hq-canvas'), by('hq-overview'));
+  let todayOnly = false;
   let level='weeks', yr=new Date().getFullYear(), mo=0, week=null, nodes=[], selected=0;
 
   function getWeeks(year,month) {
@@ -87,60 +47,56 @@
     const now=new Date(), today=localDate(now.getFullYear(),now.getMonth(),now.getDate());
     const idx=nodes.findIndex(w=>weekNumber ? w.number===weekNumber : today>=w.visibleStart && today<=w.visibleEnd);
     selected=Math.max(0,idx);
-    showOverlay();
+    showTrail();
   }
-  function openDays(year,month,weekNumber) {
+  function openDays(year,month,weekNumber,onlyToday = false) {
     yr=Number(year);mo=Number(month); const found=getWeeks(yr,mo).find(w=>w.number===Number(weekNumber));
     if(!found)return;
     week=found;level='days';nodes=getDays(week);
     const today=dateKey(new Date());const idx=nodes.findIndex(d=>dateKey(d.date)===today);
     selected=Math.max(0,idx);
-    showOverlay();
+    showTrail(onlyToday);
   }
-  function showOverlay() {
-    overlay.hidden = false;
-    document.body.classList.add('hq-active');
-    roadmap.forEach(element => { element.inert = true; });
-    refresh();
-    get('hq-canvas').querySelector('[aria-current=true]').focus({preventScroll:true});
+  function showTrail(onlyToday = false) {
+    todayOnly = onlyToday;
+    showCalendar(true);
+    selectedYearIdx = chapters.findIndex(chapter => Number(chapter.year) === yr);
+    selectedMonthIdx = mo;
+    by('calendar-stops').open = false;
+    renderNav();
+    breadcrumbs();
+    renderSidebar();
+    renderMarkers();
   }
-  function close(view = 'focus') {
-    overlay.hidden = true;
-    document.body.classList.remove('hq-active');
-    roadmap.forEach(element => { element.inert = false; });
-    selectMonthChapter(mo, yr, view);
-    by('map').querySelector('[aria-current=true]')?.focus({preventScroll:true});
-  }
-  function back() {
-    if (level === 'days') openWeeks(yr, mo, week.number);
-    else close();
-  }
-  function enterYear(year) {
-    window.LQRoadmap.selectYear(year);
-  }
-  function openToday() {
-    by('welcome').hidden = true;
+
+  function focusToday() {
     const now = new Date();
     const year = now.getFullYear(), month = now.getMonth();
     const today = localDate(year, month, now.getDate());
-    const created = !chapters.some(chapter => Number(chapter.year) === year);
-    if (created) window.LQRoadmap.addYear({year, silent:true});
     const row = getWeeks(year, month).find(w => today >= w.visibleStart && today <= w.visibleEnd);
-    openDays(year, month, row.number);
-    editStop();
-    if (created) by('hq-save').textContent = `Added ${year} to your roadmap`;
+    openDays(year, month, row.number, true);
   }
-  window.LQHierarchy={openWeeks,openDays,enterYear,close,openToday};
-  by('today').onclick = get('hq-today').onclick = openToday;
-  get('hq-exit').onclick = () => close();
-  get('hq-back').onclick = back;
-  get('hq-edit-stop').onclick = editStop;
-  get('hq-month-vision').onclick = () => window.LQMonthVisions.openMonth(yr, mo);
 
-  function nodeHeading(n) {return entry(n.id).title?.trim() || n.label;}
-  function completed(n) {return Boolean(entry(n.id).done);}
+  // The landing map is a preview. Merely loading it never creates a year.
+  function ensureYear(year) {
+    if (chapters.some(chapter => Number(chapter.year) === year)) return false;
+    window.LQRoadmap.addYear({year, silent:true, select:false});
+    selectedYearIdx = chapters.findIndex(chapter => Number(chapter.year) === yr);
+    renderNav();
+    breadcrumbs();
+    return true;
+  }
+  function openToday() {
+    focusToday();
+    editStop();
+  }
+  window.LQHierarchy = {openWeeks, openDays, openToday, focusToday, center:trail.center};
+  by('today').onclick = openToday;
+
+  function nodeHeading(n) {return hierarchyState[n.id]?.title?.trim() || n.label;}
+  function completed(n) {return Boolean(hierarchyState[n.id]?.done);}
   function nodeProgress(n) {
-    const plans = [entry(n.id)];
+    const plans = hierarchyState[n.id] ? [hierarchyState[n.id]] : [];
     if (level === 'weeks') {
       for (const d of getDays(n)) {
         if (hierarchyState[d.id]) plans.push(hierarchyState[d.id]);
@@ -150,7 +106,7 @@
   }
   function stopPlan(node) {
     const isWeek = level === 'weeks';
-    const record = entry(node.id);
+    const record = hierarchyState[node.id] || {title:'',description:'',notes:'',done:false,tasks:[]};
     const year = yr, month = mo;
     return {
       level: isWeek ? 'week' : 'day',
@@ -163,38 +119,47 @@
       calendar: node.calendar,
       reviewDate: isWeek ? null : dateKey(node.date),
       explore: isWeek ? () => openDays(year, month, node.number) : null,
-      save: () => savePlans(HIERARCHY_STORAGE, hierarchyState),
+      save() {
+        hierarchyState[node.id] = record;
+        return savePlans(HIERARCHY_STORAGE, hierarchyState);
+      },
+      onChange: () => ensureYear(year),
       refresh() {
         renderSidebar();
         renderMarkers();
       }
     };
   }
-  function editStop() {
+  function editStop(i = selected) {
+    const created = ensureYear(yr);
+    if (i !== selected) chooseStop(i);
     window.LQEditor.open(stopPlan(nodes[selected]));
+    if (created) by('hq-save').textContent = `Added ${yr} to your roadmap`;
   }
 
-  // Context controls: Return to the exact parent on every level.
-  function breadcrumbs(){
-    const dest=get('hq-crumbs');dest.replaceChildren();
-    const mk=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;dest.append(b);};
-    mk('Years',()=>close('world'));
-    mk(`${yr} months`,()=>close('months'));
-    if(level==='days')mk(`${MONTHS[mo]} weeks`,back);
-    const last=document.createElement('strong');last.textContent=level==='weeks'?`${MONTHS[mo]} weeks`:`${week.label} · days`;dest.append(last);
+  function breadcrumbs() {
+    const dest = by('hq-crumbs');
+    dest.replaceChildren();
+    function link(label, action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.onclick = action;
+      dest.append(button);
+    }
+    if (selectedYearIdx >= 0) {
+      if (chapters.length > 1) link('All years', () => selectMonthChapter(mo, yr, 'world'));
+      link(`${yr} months`, () => selectMonthChapter(mo, yr, 'months'));
+    }
+    if (level === 'days') link(`${MONTHS[mo]} weeks`, () => openWeeks(yr, mo, week.number));
+    if (todayOnly && nodes.length > 1) link('This week', () => openDays(yr, mo, week.number));
+    by('recenter').hidden = todayOnly;
+    by('hq-side-title').textContent = level === 'weeks' ?
+      `${MONTHS[mo]} ${yr} · Weeks` : `${week.subtitle} ${yr} · Days`;
   }
-  function refresh(){
-    get('hq-path').textContent=level==='weeks'?'THE WEEK ROAD':'THE DAY ROAD';
-    get('hq-side-title').textContent=level==='weeks'?`${MONTHS[mo]} ${yr}`:`${MONTHS[mo]} · ${week.label}`;
-    get('hq-side-sub').textContent=level==='weeks'?'Select a week to see its days.':'Select a day to view its plan.';
-    get('hq-map-title').textContent=level==='weeks'?'THE WEEKLY TRAIL':'THE DAILY PATH';
-    get('hq-map-hint').textContent=level==='weeks'?'Tap a week for photos and days':'Tap a day for photos and plans';
-    breadcrumbs();
-    renderSidebar();
-    renderMarkers();
-  }
+
   function renderSidebar(){
-    const box=get('hq-list');box.replaceChildren();
+    const box=by('hq-list');box.replaceChildren();
     let done=0, total=0, achieved=0;
     nodes.forEach((n,i)=>{
       if(completed(n)) achieved++;
@@ -207,38 +172,28 @@
       const sub=document.createElement('small');
       sub.textContent = n.subtitle + (counts.total ? ` · ${counts.done}/${counts.total} ${counts.total === 1 ? 'quest' : 'quests'}` : '');
       content.append(title,sub);b.append(num,content);
-      // The list still offers a direct route to days and to the planning editor.
-      b.onclick=()=>{if(level==='weeks')openDays(yr,mo,n.number);else chooseStop(i);};
-      const row=document.createElement('div');row.className='hq-nav-row';row.append(b);
-      const photos=document.createElement('button');
-      photos.type='button';
-      photos.className='hq-stop-photos';
-      photos.title=`Photos for ${n.label} · ${n.subtitle}`;
-      photos.setAttribute('aria-label',photos.title);
+      b.onclick = () => editStop(i);
+      const photos = document.createElement('button');
+      photos.type = 'button';
+      photos.className = 'hq-stop-photos';
+      photos.setAttribute('aria-label', `Photos for ${n.label} · ${n.subtitle}`);
       photos.append(by('dream-add-photo').querySelector('svg').cloneNode(true));
-      photos.onclick=()=>openStopDream(i);
-      const edit=document.createElement('button');edit.type='button';edit.className='hq-stop-edit';
-      edit.textContent='✎';edit.title='Edit '+n.label+' goals and photos';
-      edit.setAttribute('aria-label',edit.title);
-      edit.onclick=()=>{
-        chooseStop(i);
-        editStop();
-      };
-      row.append(photos,edit);box.append(row);
+      photos.onclick = () => openStopDream(i);
+      const row = document.createElement('div');
+      row.className = 'hq-nav-row';
+      row.append(b, photos);
+      box.append(row);
     });
-    get('hq-progress-bar').parentElement.hidden = !total;
-    get('hq-progress-bar').style.width = (total ? done / total * 100 : 0) + '%';
     const parts = [];
     if (total) parts.push(`${done} of ${total} ${total === 1 ? 'quest' : 'quests'} complete`);
     if (achieved) parts.push(`${achieved} ${achieved === 1 ? level.slice(0,-1) : level} achieved`);
-    get('hq-progress-label').textContent = parts.join(' · ') || 'No quests yet';
-    const current = box.querySelector('.active')?.parentElement;
-    if (current && box.scrollWidth > box.clientWidth) {
-      const offset = current.getBoundingClientRect().left - box.getBoundingClientRect().left;
-      if (offset < 0 || offset + current.offsetWidth > box.clientWidth) box.scrollLeft += offset;
-    }
+    by('hq-progress-label').textContent = parts.join(' · ') || 'No quests yet';
   }
   function chooseStop(i) {
+    if (todayOnly && selected !== i) {
+      todayOnly = false;
+      breadcrumbs();
+    }
     selected = i;
     renderSidebar();
     renderMarkers();
@@ -257,14 +212,44 @@
   function renderMarkers() {
     const today = dateKey(new Date());
     const isDay = level === 'days';
-    trail.show(nodes.map((node, i) => ({
+    by('hq-canvas').classList.toggle('is-today', todayOnly);
+    const stops = nodes.map((node, i) => ({
       kind: isDay ? 'day' : 'week',
       title: nodeHeading(node),
       date: isDay ? dateCaption(node.date) : node.subtitle,
       highlight: isDay && dateKey(node.date) === today ? 'Today' : '',
-      counts: nodeProgress(node),
+      counts: todayOnly ? null : nodeProgress(node),
       done: completed(node),
-      open: () => openStopDream(i)
-    })), selected);
+      open: () => editStop(i),
+      openPhotos: () => openStopDream(i)
+    }));
+    if (todayOnly) trail.show([stops[selected]], 0);
+    else trail.show(stops, selected);
   }
+
+  // A tab can stay open overnight. Keep the landing map and progress
+  // current without switching the date underneath an open editor.
+  let displayedDate = dateKey();
+  function refreshDate() {
+    const current = dateKey();
+    if (displayedDate === current || document.hidden || document.querySelector('dialog[open]')) return;
+    displayedDate = current;
+    if (by('map').hidden && todayOnly) focusToday();
+    else {
+      renderDailyProgress();
+      if (by('map').hidden) renderMarkers();
+    }
+  }
+  function scheduleMidnight() {
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    setTimeout(() => {
+      refreshDate();
+      scheduleMidnight();
+    }, next.getTime() - Date.now());
+  }
+  document.addEventListener('visibilitychange', refreshDate);
+  document.addEventListener('close', refreshDate, true);
+  scheduleMidnight();
+  focusToday();
 })();

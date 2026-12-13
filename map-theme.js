@@ -18,7 +18,7 @@ window.LQScenery = (() => {
 
   function setLight() {
     root.classList.toggle('night-mode', night);
-    lighting.textContent = night ? '☀️ Day' : '🌙 Night';
+    lighting.textContent = night ? 'Day mode' : 'Night mode';
     lighting.setAttribute('aria-pressed', String(night));
     lighting.title = night ? 'Switch to day mode' : 'Switch to night mode';
   }

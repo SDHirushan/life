@@ -30,8 +30,6 @@
 .scenery-motion small {display:block;margin-top:4px}
 .scenery-motion small:empty {display:none}
 @media(max-width:380px) {
-  .map-bottom {gap:5px;padding-inline:8px}
-  .map-bottom button {padding-inline:8px}
   #map-theme {padding:18px}
   .scenery-choices label {padding:9px;font-size:12px}
 }
@@ -46,43 +44,39 @@
   --line:#343e49;
   --panel:#11161c;
   --raised:#1d252e;
+  --field:#0e141b;
+  --border:#404b58;
 }
-[data-scenery=battlefield] :is(body,header,.hq-header,.map-bottom,.hq-overlay,.hq-map-wrap,.dream-bottom,.dream-top) {
+[data-scenery=battlefield] :is(body,header,.hq-map-wrap,.dream-bottom,.dream-top) {
   background:var(--panel);
   border-color:var(--line);
   color:var(--ink);
 }
-[data-scenery=battlefield] :is(main>aside,.hq-sidebar) {
-  background:linear-gradient(155deg,#1a222b,#0e131a 85%);
-  border-color:var(--line);
-}
-[data-scenery=battlefield] :is(.game,.hq-progress,.progress) {background:#303944}
-[data-scenery=battlefield] :is(#welcome,#year-menu,#map-theme) {
+[data-scenery=battlefield] .progress {background:#384452}
+[data-scenery=battlefield] :is(#year-menu,#map-theme,#lifequest-cloud-dialog,.roadmap-year-dialog,#help-dialog,#daily-review-dialog) {
   background:var(--raised);
-  border-color:#495561;
+  border-color:var(--border);
 }
 [data-scenery=battlefield] dialog::backdrop {background:#070b12c9}
-[data-scenery=battlefield] :is(.progress-head,.hq-sublabel,.hq-brand small,.hq-sidebar p,.hq-stop small,#welcome p,#map-instructions) {color:#b9c6d3}
-[data-scenery=battlefield] :is(header button,.map-bottom button,.roadmap-edge-control button,.hq-header button,.hq-sidebar button,.dream-controls button,.dream-top button),
-[data-scenery=battlefield] :is(#review-open,#dream-close) {
+[data-scenery=battlefield] :is(.progress-head,dialog p,#quest-count,#hq-save:not(.save-error),#plan-more) {color:#b9c6d3}
+[data-scenery=battlefield] :is(header button,.menu-actions button,.dream-controls button,.dream-top button,.hq-stop-photos),
+[data-scenery=battlefield] #menu-close {
   background:var(--raised);
-  border-color:#404b58;
-  color:#e2e5e7;
+  border-color:var(--border);
 }
-[data-scenery=battlefield] :is(header,.map-bottom,.hq-header,.hq-sidebar,.dream-controls,.roadmap-edge-control) button:hover {
-  border-color:var(--gold);
+[data-scenery=battlefield] :is(#hq-editor-close,#hq-add-task,#hq-advance,.plan-actions button,.quest-photos,#daily-review-dialog button:not(.close)) {
+  background:#283440;
+  border-color:var(--border);
   color:var(--gold);
 }
-[data-scenery=battlefield] :is(.hq-brand,.hq-crumbs strong,#add-year,#lifequest-cloud-open,#hq-month-vision,#hq-edit-stop,#review-open,#dream-explore) {color:var(--gold)}
-[data-scenery=battlefield] :is(.chapter.active,.hq-stop.active,.year-options:hover) {border-color:#a88252;background:#372e26}
-[data-scenery=battlefield] :is(.chapter:not(.active) .num,.hq-number) {border-color:#566372;color:#d6d9dc}
-[data-scenery=battlefield] :is(#today,#hq-today,#dream-sign-in,#dream-add-photo) {background:var(--gold);color:#191915;border-color:var(--gold)}
-[data-scenery=battlefield] :is(#today,#hq-today,#dream-sign-in,#dream-add-photo):hover {background:#ffda9d}
-[data-scenery=battlefield] :is(.map-buttons button,.hq-overview,.hq-map-hint) {
-  background:#0d141cf2;
-  border-color:#c9b69a73;
-  box-shadow:0 2px 7px #05080c40;
+[data-scenery=battlefield] :is(#lifequest-cloud-dialog input,#daily-review-dialog textarea,#review-date) {
+  background:var(--field);
+  border-color:var(--border);
 }
+[data-scenery=battlefield] :is(header,#menu,.dream-controls,#hq-editor-dialog) button:hover {border-color:var(--gold)}
+[data-scenery=battlefield] :is(.chapter.active,.hq-stop.active,.year-options:hover,#year-menu button:hover) {border-color:#a88252;background:#372e26}
+[data-scenery=battlefield] :is(#today,#dream-sign-in,#dream-add-photo) {background:var(--gold);color:#191915;border-color:var(--gold)}
+[data-scenery=battlefield] :is(#today,#dream-sign-in,#dream-add-photo):hover {background:#ffda9d}
 [data-scenery=battlefield] .hq-map-wrap::after {
   background:linear-gradient(#090e17ab,transparent 105px,transparent calc(100% - 70px),#090c129c);
 }

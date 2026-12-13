@@ -1,28 +1,29 @@
 LIFE QUEST — ROADMAP AND DAILY PLANNER
 
-Choose Today to open today's plan. Life Quest adds the current year if
-your roadmap doesn't have it yet. Use + Add year to plan ahead.
+Life Quest opens on today's stop. The top bar shows your next unfinished
+quest and today's progress. Opening the map does not create a saved year.
 
-- Open ⋮ beside a year to edit or delete it. Deletion asks for confirmation.
-- Choose Theme below the map to switch between Battlefield and Forest
-  or turn off rain, smoke and embers. Your browser remembers the settings.
-- Drag the trail to move between months and years. World view shows all
-  your years, or all twelve months if you have one year. Tap a year and
-  choose Explore months to see that year. Find me returns to your selection.
-- Tap a year, month, week or day and choose Edit to open its plan.
-  The pencil beside a week or day opens the same editor.
-- Add a quest and tick it off when finished. Details holds the description
+- Today opens the Daily Mission for your local date. Opening your first
+  plan for a day or week adds its year if needed.
+- + Add creates any year from 1900 to 2200, including all twelve months.
+- Menu opens the sidebar. Choose This week for nearby days, jump to a
+  parent map or select a saved year. Use ⋮ to edit or delete a year.
+- Tap a stop to edit its mission. Use Explore months, Explore weeks or
+  Explore days to go deeper. Drag or swipe to move along the trail.
+- Use the camera beside a stop for photos. Sign in to view or add up to
+  10 photos per stop or quest.
+- Add quests and tick them off. Details holds each quest's description
   and photos. Your previous extra milestones appear in the same list.
-- Progress counts completed quests across your roadmap. Marking a year,
-  month, week or day complete is tracked separately.
-- Choose More options in the editor for Google Calendar.
-- Daily Review opens with a quick entry. Expand Detailed review for the
-  other three questions. All four answers save automatically by date.
-- Sign in to see photos. Each stop and quest can have up to 10 pictures.
+- Complete and Undo change the mission status. Quest progress is separate.
+  Menu shows overall progress and completed missions.
+- More options holds notes, descriptions, photos and Google Calendar.
+  For a day it also includes the Daily Review journal for that date.
+- Menu also holds Daily Review, Theme, night mode, Cloud and Help.
+  Theme lets you choose Battlefield or Forest and turn off weather effects.
 
 Keep the application files and assets together. Open index.html or serve
 the folder with a static web server. Use the same browser profile and URL
-to access your local plans. The welcome message appears on the first visit.
+to access your local plans.
 
 See INSTALL-AND-CODE-GUIDE.md for photo storage and Supabase setup.
 Cloud Save and Restore are manual. Keep secret keys out of frontend files.

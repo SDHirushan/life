@@ -41,8 +41,8 @@ window.LQTrail = (() => {
     // Equal vertical spacing keeps dates apart even where the road turns.
     // The trail goes uphill continuously, so search its length for each row.
     const points = Array.from({length:count}, (_, i) => {
-      if (i === count - 1) return top;
       if (i === 0) return bottom;
+      if (i === count - 1) return top;
       const y = bottom.y - (bottom.y - top.y) * i / (count - 1);
       let low = 0, high = length;
       while (high - low > .25) {
@@ -91,7 +91,10 @@ window.LQTrail = (() => {
   const emblems = {year:crown, month:sunrise, week:summit, day:compass};
 
   function makeMarker(stop, current) {
-    const {kind, title, date, highlight, counts, done, open, photos, compact} = stop;
+    const {kind, title, date, highlight, counts, done, open, openPhotos, compact} = stop;
+    const point = document.createElement('div');
+    point.className = 'hq-point';
+    point.classList.toggle('is-current', current);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'hq-marker';
@@ -130,13 +133,18 @@ window.LQTrail = (() => {
       short.textContent = compact;
       button.querySelector('.hq-tag').append(short);
     }
-    if (photos) {
-      const camera = document.getElementById('dream-add-photo').querySelector('svg').cloneNode(true);
-      camera.classList.add('hq-photo-badge');
-      button.querySelector('.hq-dial').append(camera);
-    }
     button.onclick = open;
-    return button;
+
+    const camera = document.createElement('button');
+    camera.type = 'button';
+    camera.className = 'hq-camera';
+    camera.setAttribute('aria-label', `Photos for ${title}, ${date}`);
+    camera.setAttribute('aria-haspopup', 'dialog');
+    camera.title = `Photos for ${title} · ${date}`;
+    camera.append(document.getElementById('dream-add-photo').querySelector('svg').cloneNode(true));
+    camera.onclick = openPhotos;
+    point.append(button, camera);
+    return point;
   }
 
   function landscape(count, connected) {
@@ -153,7 +161,7 @@ window.LQTrail = (() => {
     return tile;
   }
 
-  function create(terrain, overview, {sectionSize, onCenter} = {}) {
+  function create(terrain, overview, {sectionSize} = {}) {
     const roadmap = Boolean(sectionSize);
     terrain.classList.add('hq-terrain');
     terrain.innerHTML = '<div class="hq-scene"><div class="hq-panels"></div><div class="hq-markers"></div></div>';
@@ -164,7 +172,7 @@ window.LQTrail = (() => {
     let selected = 0, focus = 0, view = 'focus', centered = -1;
     let cameraTop = 0, minTop = 0, maxTop = 0, scale = 1, mapWidth = 0, mapHeight = 0;
     let drag = null;
-    let topFade = 0, bottomFade = 0;
+    let fadeInset = 0;
 
     function render(lookAt) {
       centered = -1;
@@ -204,14 +212,14 @@ window.LQTrail = (() => {
       });
       const restoreFocus = markers.contains(document.activeElement);
       markers.replaceChildren(...visible.map((stop, i) => {
-        const button = makeMarker(stop, i === focus);
-        button.onfocus = () => {
-          if (button.matches(':focus-visible') && minTop !== maxTop) position(i);
-        };
-        return button;
+        const point = makeMarker(stop, i === focus);
+        point.addEventListener('focusin', event => {
+          if (event.target.matches(':focus-visible') && minTop !== maxTop) position(i);
+        });
+        return point;
       }));
       position(lookAt ?? focus);
-      if (restoreFocus) markers.children[focus].focus({preventScroll:true});
+      if (restoreFocus) markers.children[focus].firstElementChild.focus({preventScroll:true});
     }
 
     function panTo(top, target) {
@@ -225,17 +233,14 @@ window.LQTrail = (() => {
           nearest = i;
           distance = Math.abs(y - mapHeight / 2);
         }
-        // Keep moving markers clear of the controls and hint.
-        const edge = Math.min(y - topFade, mapHeight - y - bottomFade);
+        // Fade markers near the viewport edges.
+        const edge = Math.min(y, mapHeight - y) - fadeInset;
         const opacity = minTop === maxTop ? 1 : Math.min(1, Math.max(0, edge / 22));
-        const button = markers.children[i];
-        button.style.opacity = opacity;
-        button.style.pointerEvents = opacity >= .5 ? '' : 'none';
+        const group = markers.children[i];
+        group.style.opacity = opacity;
+        group.style.pointerEvents = opacity >= .5 ? '' : 'none';
       });
-      if (centered !== (target ?? nearest)) {
-        centered = target ?? nearest;
-        onCenter?.(visible[centered], view);
-      }
+      centered = target ?? nearest;
     }
 
     function position(index) {
@@ -253,15 +258,16 @@ window.LQTrail = (() => {
       mapHeight = h;
       const compact = h < 450;
       const dense = (compact && points.length >= 6) || (roadmap && points.length >= 10);
-      const inset = dense ? (compact ? 72 : 76) : Math.min(106, Math.max(92, h * .18));
-      const bottomInset = dense ? (compact ? 26 : 42) : (roadmap || compact ? 58 : inset);
+      const inset = dense ? (compact ? 26 : 42) : Math.min(68, Math.max(48, h * .1));
       // On narrow screens keep the camp and the fires either side of the
       // battlefield road in view, with at least 58px between month markers.
       const battle = document.documentElement.dataset.scenery === 'battlefield';
       const roadZoom = battle ? Math.max(.57, w / 660) : (w - 76) / 326;
       const zoom = roadmap ? Math.min(1.16, roadZoom, h / 400) : Math.min(.74, w / (battle ? 590 : 490));
-      const normal = Math.max(w / width, h / height, zoom);
-      const fit = span > 0 ? Math.max(1, h - inset - bottomInset) / span : normal;
+      // Even on a tall phone, leave enough painting below a single day
+      // to put its marker at the center of the screen.
+      const normal = Math.max(w / width, h / height, zoom, span ? 0 : h / (2 * (height - first.y)));
+      const fit = span > 0 ? Math.max(1, h - 2 * inset) / span : normal;
       overview.hidden = span === 0 || (!roadmap && span * normal <= h - 184);
       if (overview.hidden) view = 'focus';
       const overviewMode = view !== 'focus';
@@ -270,9 +276,7 @@ window.LQTrail = (() => {
       const gap = span * scale / Math.max(1, points.length - 1);
       const tight = points.length > 1 && gap < (roadmap && !overviewMode ? 76 : 90);
       const tiny = tight && gap < 52;
-      topFade = overviewMode ? inset - 22 : 60;
-      bottomFade = overviewMode ? bottomInset - 22 : roadmap ? 24 : 54;
-      terrain.classList.toggle('is-compact', compact);
+      fadeInset = overviewMode ? inset - 22 : 18;
       terrain.classList.toggle('is-wide', overviewMode);
       terrain.classList.toggle('is-tight', tight);
       terrain.classList.toggle('is-tiny', tiny);
@@ -285,24 +289,27 @@ window.LQTrail = (() => {
         panel.style.top = `${i * stride * scale}px`;
       });
       points.forEach((point, i) => {
-        const button = markers.children[i];
+        const group = markers.children[i];
         const x = w / 2 + (point.x - width / 2) * scale;
         // Keep the camp in view where the label fits to the right.
         const camp = battle && roadmap && !overviewMode && i % sectionSize === 3 &&
           w - x >= (visible[i].title === visible[i].compact ? 140 : 300);
         const left = tiny ? i % 2 === 1 : x > w / 2 && !camp;
         const room = left ? x : w - x;
-        button.classList.toggle('label-left', left);
-        button.style.left = `${point.x * scale}px`;
-        button.style.top = `${point.y * scale}px`;
-        button.style.setProperty('--room', `${room}px`);
+        // Move the camera past the label if the dial approaches a screen edge.
+        const inline = w - room < (tight ? 68 : 92);
+        group.classList.toggle('label-left', left);
+        group.classList.toggle('camera-inline', inline);
+        group.style.left = `${point.x * scale}px`;
+        group.style.top = `${point.y * scale}px`;
+        group.style.setProperty('--room', `${room - (inline ? 46 : 0)}px`);
       });
       if (overview.hidden) {
         const center = h / 2 - (first.y + last.y) * scale / 2;
         minTop = maxTop = Math.max(h - sceneHeight * scale, Math.min(0, center));
       } else if (overviewMode) {
         maxTop = inset - last.y * scale;
-        minTop = Math.min(maxTop, h - bottomInset - first.y * scale);
+        minTop = Math.min(maxTop, h - inset - first.y * scale);
       } else {
         const start = roadmap && compact ? h * .64 : h / 2;
         minTop = Math.max(h - sceneHeight * scale, start - first.y * scale);
@@ -313,7 +320,7 @@ window.LQTrail = (() => {
       panTo(h / 2 - points[index].y * scale, index);
     }
 
-    // Dragging from a label should pan the map without opening its gallery.
+    // Dragging from a label should pan the map without opening a plan or gallery.
     terrain.onpointerdown = event => {
       if (event.button !== 0 || !event.isPrimary || minTop === maxTop) return;
       drag = {id:event.pointerId, x:event.clientX, y:event.clientY, top:cameraTop, moved:false};

@@ -47,13 +47,15 @@
 
   function updateCounts() {
     const {done, total} = planProgress([active.record]);
-    $('quest-count').textContent = total ? `${done} of ${total} complete` : '';
+    $('quest-count').textContent = total ? `${done} of ${total} complete` : 'No quests yet';
+    $('quest-progress').hidden = !total;
+    $('quest-bar').style.width = (total ? done / total * 100 : 0) + '%';
     renderProgress();
   }
 
   function updateDone() {
-    const {level, record} = active;
-    $('hq-done').textContent = record.done ? '✓ Completed · Undo' : `Mark ${level} complete`;
+    const {record} = active;
+    $('hq-done').textContent = record.done ? '✓ Completed · Undo' : 'Complete';
     $('hq-done').setAttribute('aria-pressed', String(record.done));
   }
 
@@ -61,7 +63,7 @@
     active = plan;
     const {level, record, chapter, period} = plan;
     const isRoadmap = level === 'year' || level === 'month';
-    $('hq-level').textContent = level + ' plan';
+    $('hq-level').textContent = plan.reviewDate === localDateKey() ? 'Daily Mission' : level + ' plan';
     $('hq-heading').textContent = period;
     $('hq-title').placeholder = plan.placeholder;
     $('hq-title').value = isRoadmap ? plan.title : record.title || '';
@@ -141,6 +143,7 @@
       task.text = name.value.trim();
       labels();
       save();
+      if (active.reviewDate === localDateKey()) renderDailyProgress();
     };
     name.onblur = () => { name.value = task.text; };
     description.oninput = () => {

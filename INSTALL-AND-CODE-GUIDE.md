@@ -2,24 +2,25 @@
 
 ## Plan your day
 
-- **Today** opens the editor for the current local date, including from the week and day maps. If the current year is missing, Life Quest adds it to the roadmap.
+The map starts at today's stop. Your browser's local date determines which mission appears. The top bar shows today's next unfinished quest and the number completed. Simply loading the map leaves your saved years unchanged.
+
+- **Today** opens the Daily Mission. Set a mission name, add quests or tap **Complete**. Opening a day or week plan adds its year if missing.
+- **+ Add** creates any year from 1900 through 2200 with all twelve months. The mission name is optional.
+- **Menu** opens the sidebar. Choose **This week** for nearby days, open the parent month or week map, or select a saved year. Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and local photos. The Daily Review journal keeps its entries.
 - Drag, swipe or scroll along the trail. A crown marks a year, a sunrise marks a month, a summit marks a week and a compass marks a day. Completed stops show a check mark.
-- **World view** shows the years on your roadmap. With just one year, it shows the twelve months. Tap a year and choose **Explore months** to zoom out to that year. **Find me** returns to the selected stop.
-- **Theme** below the roadmap switches all four maps between **Battlefield** and **Forest**. Battlefield is the default. Turn off **Rain, smoke and embers** to keep the image still. The map also honors the device's reduced motion setting.
-- Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and their local photos. The separate Daily Review journal keeps its entries.
-- Tap a map stop and choose **Edit**. Years, months, weeks and days share one editor. Changes save in the browser. Expand **More options** for Google Calendar.
+- Tap a stop to open its plan. Choose **Explore months** from a year, **Explore weeks** from a month or **Explore days** from a week. Changes save in the browser. Expand **More options** for objectives, descriptions, notes, photos and Google Calendar.
+- On the year map, **Menu → World view** shows all saved years, or all twelve months if you have one year. **Find me** returns to the selected stop.
+- **Menu → Theme** switches all four maps between **Battlefield** and **Forest**. Battlefield is the default. Turn off **Rain, smoke and embers** to keep the image still. The map also honors the device's reduced motion setting. The menu includes the day and night switch.
 - Add quests and check them off as you finish. Open **Details** for a description and photos. Earlier extra milestones appear as quests with their original photos.
-- The percentage counts completed quests out of all quests added to the roadmap. A marker's quest count includes the plans beneath it. Empty calendar periods add nothing to the total. Independently completed years, months, weeks and days appear below it.
-- **Daily Review** opens on today's date from the roadmap or the selected date from a day plan. Write a **Quick review** or expand **Detailed review**. Quick edits keep the other three answers intact.
+- The percentage in **Menu** counts completed quests out of all quests added to the roadmap. A marker's quest count includes the plans beneath it. Empty calendar periods add nothing to the total. Independently completed years, months, weeks and days appear below it.
+- **Daily Review** opens on today's date from the menu or the selected date from a day plan. Write a **Quick review** or expand **Detailed review**. Quick edits keep the other three answers intact.
 
 ## Add and view photos
 
-1. Select **Sign in** or use **Sign in for photos** inside a vision.
-2. Tap a year, month, week or day on the map. The camera beside a week or day also opens that stop’s gallery.
+1. Select **Menu → Cloud sign in** or use **Sign in for photos** inside a gallery.
+2. Tap the camera beside a year, month, week or day. You can also use **More options → Photos** inside a plan.
 3. Choose **Add photos** and select one or more pictures. Each stop holds up to 10 photos. New uploads are saved as JPEG images with a maximum long edge of 1800 pixels.
 4. Use the arrows beside the date to change stops. The arrows below the picture change photos within the current stop. **Delete photo** removes the displayed picture after confirmation.
-
-Choose **Explore weeks** from a month or **Explore days** from a week. Selecting a week in the list takes you directly to its days. The pencil opens the plan editor. **Month photos** opens the monthly gallery.
 
 ## Run the app
 
@@ -48,7 +49,7 @@ window.LIFEQUEST_CLOUD_CONFIG = {
 
 Never put a Supabase secret key, `service_role` key, or database password in HTML/JS.
 
-4. Open Life Quest and click **Sign in**. Create an account if needed, confirm your email if prompted, and sign in. Open **Cloud** to save or restore your data.
+4. Open Life Quest and choose **Menu → Cloud sign in**. Create an account if needed, confirm your email if prompted, and sign in. Open **Menu → Cloud** to save or restore your data.
 5. Synchronization is **manual in this version**. Save after changing data; restore on the other device **before editing there** to avoid overwriting newer work. The Restore action is destructive to the local browser's current data, with a confirmation prompt.
 6. Use VS Code Live Server (or a hosted HTTPS page) for reliable cloud usage. **`file:///...` and `http://localhost:5500` are different storage origins:** data saved under one will not be visible under the other. Cloud backup (from the original origin) or exporting browser data is necessary when changing origins.
 7. Large images may exceed your Supabase project's individual upload/bucket limits. The cloud UI reports errors rather than claiming a backup succeeded.

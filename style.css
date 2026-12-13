@@ -1,101 +1,61 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{--ink:#e8ebdf;--muted:#889d92;--gold:#e5c784;--line:#2b3a33}
+:root{--ink:#e8ebdf;--muted:#889d92;--gold:#e5c784;--line:#2b3a33;--panel:#101d19;--raised:#172a20;--field:#0d1d14;--border:#425944}
 *{box-sizing:border-box}
 body{margin:0;background:#101d19;color:var(--ink);font-family:'DM Sans',sans-serif;font-size:14px}
 button,a,input,textarea{-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--line);background:#17271f;border-radius:7px;padding:10px 14px}
 button:hover{border-color:var(--gold);color:var(--gold)}
 button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-header{height:86px;display:flex;align-items:center;gap:12px;padding:0 30px;border-bottom:1px solid var(--line)}
-.brand{margin-right:auto;display:flex;gap:12px;align-items:center;color:var(--gold);text-decoration:none;font-size:34px}
-.brand span{font-family:Manrope,sans-serif;font-size:19px;letter-spacing:4px;font-weight:800}
-.quiet{background:none}
-.quiet span{margin-left:8px}
-main{display:grid;grid-template-columns:270px minmax(0,1fr);height:calc(100dvh - 86px);min-height:340px}
-aside{padding:31px 24px;overflow:auto}
-.eyebrow{font-size:9px;font-weight:700;letter-spacing:2px;color:var(--gold)}
-h1{font-family:Manrope,sans-serif;font-size:26px;font-weight:500;line-height:1.23;letter-spacing:-1.2px;margin:0 0 16px}
-.progress-head{display:flex;justify-content:space-between;font-size:12px;gap:10px;color:#b3cbb9}
-.progress-head b{color:var(--gold)}
-.progress{height:5px;background:#293c30;margin-top:9px;border-radius:6px;overflow:hidden}
-.progress i{height:100%;background:var(--gold);display:block;width:0;transition:width .3s}
-nav{display:grid;gap:5px}
-.chapter{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:12px 10px;border-color:transparent;background:transparent}
-.chapter.active{background:#25362b;border-color:#536044}
-.chapter .num{font-size:11px;color:var(--muted);border:1px solid #425044;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;flex-shrink:0}
-.chapter.active .num{background:var(--gold);color:#203326;border-color:var(--gold)}
-.chapter strong{display:block;font-size:12px;font-weight:500}
-.chapter small{display:block;font-size:10px;color:var(--muted);margin-bottom:4px}
-.game {
-    display:grid;
-    grid-template-rows:minmax(0,1fr) auto;
-    position:relative;
-    overflow:hidden;
-    background:#102219;
-    border-left:1px solid var(--line);
-}
-.map-top {
-    position:absolute;
-    top:16px;
-    left:24px;
-    right:18px;
-    z-index:3;
-    display:flex;
-    gap:16px;
-    justify-content:space-between;
-    align-items:center;
-    pointer-events:none;
-}
-.region {min-width:0;text-shadow:0 2px 6px #000,0 0 15px #05140f}
-.region strong {font:800 12px Manrope,sans-serif;letter-spacing:2px;color:#f6eccb;text-transform:uppercase}
-.region span {display:block;margin-top:4px;font-size:12px;color:#f0f5e5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.map-buttons {display:flex;gap:8px;flex:none;margin-left:auto}
-.map-buttons button:not([hidden]) {
+/* The header and the active map fill one viewport on every level. */
+body {height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+header {
     display:flex;
     align-items:center;
-    gap:7px;
-    pointer-events:auto;
-    color:#f6eccb;
-    background:#0b211ee8;
-    border:1px solid #f1e3b966;
-    border-radius:22px;
-    font-size:12px;
-    white-space:nowrap;
-    min-height:38px;
+    gap:10px;
+    padding:12px clamp(14px,3vw,40px);
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
 }
-.map-buttons button:hover {border-color:var(--gold)}
-#empty-roadmap {
-    position:absolute;
-    inset:0;
-    display:grid;
-    place-content:center;
-    justify-items:center;
-    gap:20px;
-    background:radial-gradient(ellipse closest-side,#05181594,transparent);
+header button {white-space:nowrap;min-height:40px;font-size:14px;font-weight:600}
+#today {background:var(--gold);color:#18261a;border-color:var(--gold)}
+#today:hover {background:#ffdf98}
+#add-year {color:var(--gold)}
+.brand {display:flex;align-items:center;gap:10px;font-size:33px;color:var(--gold)}
+.brand span {font:800 17px Manrope,sans-serif;letter-spacing:3px}
+.daily-progress {width:min(32vw,420px);min-width:0;margin:0 auto}
+#daily-name {font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#daily-count {flex:none;font-variant-numeric:tabular-nums}
+.eyebrow {font-size:9px;font-weight:700;letter-spacing:2px;color:var(--gold)}
+h1 {font:700 23px/1.2 Manrope,sans-serif;letter-spacing:-.5px;margin:0}
+.progress-head {display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:10px;color:#b3cbb9}
+.progress-head b {color:var(--gold)}
+.progress {height:5px;background:#293c30;margin-top:8px;border-radius:6px;overflow:hidden}
+.progress i {height:100%;background:var(--gold);display:block;width:0;transition:width .3s}
+.game {display:grid;position:relative;overflow:hidden;background:var(--panel)}
+@media(max-width:840px) {
+    .brand {display:none}
+    .daily-progress {flex:1;margin-right:12px}
+    header {padding:10px 12px;gap:6px}
+    header button {font-size:13px;padding:10px}
 }
-#empty-roadmap[hidden] {display:none}
-#empty-roadmap h2 {
-    color:#fff5d8;
-    font:700 clamp(25px,4vw,44px) Manrope,sans-serif;
-    letter-spacing:-.03em;
-    text-shadow:0 2px 18px #061714;
-    margin:0;
+@media(max-width:500px) {
+    #daily-name {font-size:12px}
+    #daily-count {font-size:11px}
+    .progress-head {gap:5px}
+    .daily-progress {margin-right:5px}
+    header {gap:5px;padding:8px}
+    header button {font-size:12px;padding:8px}
 }
-#start-year {background:var(--gold);color:#11271c;font-weight:700;border:none;padding:13px 20px}
-#start-year:hover {background:#ffe4aa}
-.map-bottom {
-    display:flex;
-    align-items:center;
-    gap:12px;
-    justify-content:flex-end;
-    padding:12px 20px;
-    color:#bed0c2;
-    font-size:12px;
-    border-top:1px solid #314638;
+@media(max-width:365px) {
+    .daily-progress .progress-head {display:block;line-height:1.2}
+    #daily-name {display:block}
+    .daily-progress .progress {margin-top:4px}
 }
-.map-bottom>span {margin-right:auto}
-.map-bottom em {padding:0 6px}
-.map-bottom button {font-size:12px;padding:8px 12px}
+@media(max-height:490px) {
+    header {padding-block:2px}
+    .brand {font-size:25px}
+    header button {min-height:36px;padding-block:6px}
+}
 
 textarea{resize:vertical;width:100%;min-height:80px;background:#101c16;color:#d4deca;border:1px solid #2f4033;border-radius:6px;padding:12px;font:11px/1.6 'DM Sans',sans-serif}
 textarea::placeholder{color:#66806d}
@@ -106,53 +66,55 @@ dialog{background:#172a20;color:var(--ink);border:1px solid #627359;border-radiu
 dialog::backdrop{background:#05130dcc;backdrop-filter:blur(6px)}
 dialog p{font-size:13px;line-height:1.8;color:#aabcaa}
 .close{position:absolute;right:12px;top:12px;border:0;background:none;font-size:22px}
-@media(min-width:1500px){main{grid-template-columns:300px minmax(0,1fr)}
-aside{padding:36px 30px}}
-@media(max-width:1100px){main{grid-template-columns:220px minmax(0,1fr)}
-aside{padding:25px 15px}
-.map-bottom>span{display:none}
-.map-bottom{justify-content:space-between}}
-@media(max-width:820px){header{height:70px;padding:0 18px}
-.brand span{font-size:16px}
-main{display:flex;flex-direction:column;height:auto;min-height:calc(100dvh - 70px)}
-aside{padding:20px}
-aside h1{font-size:24px;display:inline}
-nav{display:flex;overflow:auto;margin-top:18px;gap:6px}
-.chapter{min-width:135px;padding:8px}
-.chapter .num{display:none}
-.game{flex:1 0 max(324px,56dvh);border-left:none}
-.map-top{left:14px;right:14px}
-.map-bottom{padding:10px 14px}
-header .quiet span{display:none}}
-
-/* Roadmap header and sidebar */
-.today-button {
-    color:#16271c;
-    background:var(--gold);
-    border-color:var(--gold);
-    font-weight:700;
+/* On-demand navigation. Only the year list needs its own scrolling region. */
+#menu {
+    width:min(390px,94vw);
+    height:100dvh;
+    max-height:none;
+    margin:0 0 0 auto;
+    padding:18px 20px max(24px,env(safe-area-inset-bottom));
+    border-radius:18px 0 0 18px;
+    border:0;
+    border-left:1px solid var(--line);
+    background:var(--panel);
+    overflow:auto;
+    overscroll-behavior:contain;
 }
-.today-button:hover {color:#132419;background:#f6d996}
-#welcome {
-    position:relative;
-    padding:15px 30px 14px 14px;
-    margin-bottom:22px;
-    border:1px solid #495c3d;
-    border-radius:10px;
-    background:#1a3023;
+.menu-heading,.chapter-row,.hq-nav-row {display:flex;align-items:center;gap:6px}
+.menu-heading {justify-content:space-between}
+#menu-close {width:40px;height:40px;padding:0;font-size:22px}
+.work-progress {margin:14px 0 20px}
+#achieved {font-size:12px;line-height:1.5;margin-top:8px;color:#acedbb}
+#hq-crumbs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#hq-crumbs button:last-child:nth-child(odd) {grid-column:1/-1}
+#hq-crumbs button {font-size:12px;padding:10px;color:var(--gold);background:var(--raised);border-color:var(--border)}
+#calendar-stops {margin:10px 0}
+#calendar-stops summary,.roadmap-year-dialog summary {padding:12px 0;cursor:pointer;color:var(--gold)}
+#hq-progress-label {font-size:12px;color:var(--muted);margin-bottom:10px}
+#hq-list,#chapters {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+#chapters {max-height:30dvh;overflow:auto;scrollbar-width:thin}
+#chapters:empty {display:none}
+.chapter,.hq-stop {
+    display:flex;flex:1;min-width:0;align-items:center;text-align:left;gap:12px;
+    padding:10px;background:transparent;border-color:transparent;
 }
-#welcome strong {display:block;color:var(--gold);line-height:1.45}
-#welcome p {font-size:12px;line-height:1.5;color:#c2d1be;margin:6px 0 0}
-#dismiss-welcome {position:absolute;right:0;top:0;border:0;background:none;padding:6px 10px;font-size:18px}
-.work-progress {margin:12px 0 22px}
-#achieved {font-size:11px;line-height:1.5;margin-top:8px;color:#acedbb}
-.chapter strong {overflow-wrap:anywhere}
-@media(min-width:821px) and (min-height:501px) {
-    main>aside {display:flex;flex-direction:column}
-    main>aside>:not(#chapters) {flex:none}
-    #chapters {overflow:auto;min-height:68px;scrollbar-width:thin}
-    #chapters:empty {display:none}
+.chapter.active,.hq-stop.active {background:#25362b;border-color:#536044}
+:is(.chapter,.hq-stop):hover {border-color:var(--gold)}
+.num,.hq-number {
+    font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:50%;
+    width:30px;height:30px;display:grid;place-items:center;flex-shrink:0;
 }
+.active .num,.active .hq-number {background:var(--gold);color:#203326;border-color:var(--gold)}
+:is(.chapter,.hq-stop) strong {display:block;font-size:14px;overflow-wrap:anywhere}
+:is(.chapter,.hq-stop) small {display:block;font-size:12px;color:var(--muted);margin:3px 0}
+.hq-stop-photos {width:42px;height:42px;display:grid;place-items:center;padding:0;color:var(--gold)}
+.menu-actions {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+    margin-top:20px;padding-top:18px;border-top:1px solid var(--line);
+}
+.menu-actions button {min-height:44px;font-size:13px;padding:10px 6px}
+.menu-actions:has(#recenter[hidden]) #lifequest-cloud-open {grid-column:1/-1}
+.hq-active #overview,body:not(.hq-active) #hq-overview {display:none}
 .year-options {
     flex:none;
     width:36px;
@@ -179,40 +141,17 @@ header .quiet span{display:none}}
 #year-menu button {display:block;text-align:left;width:100%;border:0;background:transparent}
 #year-menu button:hover {background:#273d2e}
 #year-delete {color:#ffb7a9}
-@media(max-width:820px){
-    main>aside {padding:14px 16px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
-    main>aside>:is(h1,#welcome,.work-progress,#chapters) {grid-column:1/-1}
-    main>aside h1 {margin:0}
-    .work-progress {margin:7px 0}
-    #welcome {margin-bottom:12px}
-    #chapters {margin:5px 0 2px}
-    #chapters:empty {display:none}
-    #chapters .chapter-row {min-width:165px;max-width:225px}
-    #chapters .chapter-row:only-child {flex:1;max-width:none}
-    .year-options {width:40px}
-    .roadmap-edge-control {order:1}
-    .roadmap-edge-control[hidden] {display:none}
-    header .brand span {letter-spacing:2px;font-size:14px}
+/* One form handles years on either side of the current roadmap. */
+.roadmap-year-dialog {width:min(92vw,480px);max-height:92dvh;overflow:auto}
+.roadmap-year-dialog h2 {margin-top:0}
+.roadmap-year-dialog label {display:block;margin:14px 0 6px;color:var(--gold);font-size:13px}
+.roadmap-year-dialog :is(input,textarea) {
+    width:100%;padding:11px;background:var(--field);color:var(--ink);
+    border:1px solid var(--border);border-radius:7px;font:inherit;font-size:16px;
 }
-@media(max-width:680px){
-    header {gap:6px;padding:0 12px}
-    header button {padding:10px;font-size:12px;white-space:nowrap}
-    header .brand {gap:5px;font-size:24px}
-    header .brand span {font-size:12px;letter-spacing:1px;white-space:nowrap}
-    #help {min-width:34px}
-}
-@media(max-width:375px){
-    header .brand span {display:none}
-    header .brand {min-width:20px}
-}
-
-/* Daily Review Button */
-#review-open {
-    background: #233b2b;
-    color: #e5c784;
-    border: 1px solid #8c7950;
-    font-size: 11px;
-}
+.roadmap-year-actions .primary {font-size:14px;margin-top:10px}
+#roadmap-year-error {color:#ffc4b8}
+#roadmap-year-error:empty {display:none}
 
 /* Journal Popup */
 #daily-review-dialog {
@@ -284,46 +223,6 @@ header .quiet span{display:none}}
 @media(prefers-reduced-motion:no-preference) {
     .hq-landscape::before,.hq-terrain.is-empty {transition:filter .5s ease}
 }
-@media(max-width:640px) {
-    .map-top {top:12px;left:10px;right:10px}
-    .map-top .region {display:none}
-    .map-buttons {width:100%;justify-content:space-between;gap:4px}
-    .map-buttons button:not([hidden]) {padding:8px 10px;font-size:11px;gap:5px;min-height:36px}
-    .map-buttons:has(#overview[hidden]) {justify-content:flex-end}
-}
-@media(max-width:540px) {
-    header {padding:0 10px;gap:6px}
-    header .brand {gap:5px;font-size:22px}
-    header button {padding:9px 7px;font-size:12px;white-space:nowrap}
-}
-@media(max-width:360px) {
-    .map-buttons button:not([hidden]) {padding:8px}
-    #overview svg {display:none}
-}
-@media(max-width:820px) and (max-height:760px) {
-    header {height:54px}
-    main {min-height:calc(100dvh - 54px)}
-    main>aside {padding:8px 12px 2px}
-    main>aside h1 {font-size:19px}
-    .work-progress {margin:5px 0}
-    #achieved {margin-top:4px}
-    .map-bottom {padding:7px 10px}
-}
-@media(min-width:621px) and (max-height:500px) {
-    header {height:54px;padding:0 14px}
-    header .brand {font-size:22px}
-    header .brand span {font-size:13px}
-    main {display:grid;grid-template-columns:196px minmax(0,1fr);height:calc(100dvh - 54px);min-height:260px}
-    main>aside {display:block;padding:12px}
-    main>aside h1 {font-size:20px}
-    #chapters {display:grid;overflow:visible}
-    #chapters .chapter-row {min-width:0}
-    .chapter .num,.map-top .region {display:none}
-    .map-top {top:10px;right:12px}
-    .map-buttons button:not([hidden]) {padding:8px 10px;min-height:34px;font-size:11px}
-    .map-bottom {padding:6px 12px}
-}
-
 /* Full-screen Dream Mode */
 .dream-dialog {
     position: fixed;

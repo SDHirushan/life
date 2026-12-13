@@ -3,10 +3,6 @@
   'use strict';
 
   const addButton = document.getElementById('add-year');
-  const earlierButton = document.getElementById('add-earlier-year');
-  const laterButton = document.getElementById('add-later-year');
-  const beforeWrap = document.getElementById('roadmap-before-wrap');
-  const afterWrap = document.getElementById('roadmap-after-wrap');
 
   const dialog = document.createElement('dialog');
   dialog.className = 'roadmap-year-dialog';
@@ -15,83 +11,41 @@
     <form id="roadmap-year-form">
       <button type="button" class="close" id="roadmap-year-close" aria-label="Close">×</button>
       <h2 id="roadmap-year-heading">Add a year</h2>
-      <p>Creating a year also adds January through December to your main road.</p>
+      <p>Choose any year from 1900 to 2200. All twelve months are included.</p>
       <label for="roadmap-year-number">Year</label>
       <input id="roadmap-year-number" type="number" min="1900" max="2200" required>
-      <label for="roadmap-year-name">Year name</label>
+      <label for="roadmap-year-name">Mission name (optional)</label>
       <input id="roadmap-year-name" maxlength="90" placeholder="Give this year a name">
-      <label for="roadmap-year-title">Main objective</label>
-      <input id="roadmap-year-title" maxlength="120" placeholder="What do you want to achieve this year?">
-      <label for="roadmap-year-description">Description</label>
-      <textarea id="roadmap-year-description" rows="4" placeholder="Describe your year"></textarea>
+      <details>
+        <summary>More options</summary>
+        <label for="roadmap-year-title">Main objective</label>
+        <input id="roadmap-year-title" maxlength="120" placeholder="What do you want to achieve this year?">
+        <label for="roadmap-year-description">Description</label>
+        <textarea id="roadmap-year-description" rows="3"></textarea>
+      </details>
       <div class="roadmap-year-actions">
-        <button type="button" id="roadmap-year-cancel">Cancel</button>
-        <button type="submit" class="primary">Create year and months</button>
+        <button type="submit" class="primary">Add year</button>
       </div>
       <p id="roadmap-year-error" role="alert"></p>
     </form>`;
   document.body.appendChild(dialog);
 
-  const css = document.createElement('style');
-  css.textContent = `
-    .roadmap-year-dialog{width:min(92vw,520px);max-width:520px;max-height:88dvh;overflow:auto}
-    .roadmap-year-dialog h2{margin-top:0;color:#e5c784}
-    .roadmap-year-dialog label{display:block;margin:14px 0 6px;color:#e5c784;font-size:12px}
-    .roadmap-year-dialog input,.roadmap-year-dialog textarea{box-sizing:border-box;width:100%;padding:11px;background:#0b1c14;color:#fff;border:1px solid #49654d;border-radius:7px;font:inherit}
-    .roadmap-year-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
-    .roadmap-year-actions .primary{width:auto;margin:0}
-    #roadmap-year-error{color:#ffc4b8;min-height:1em}
-    #add-year{white-space:nowrap;color:#e5c784}
-    .roadmap-edge-control{margin:7px 0}
-    .roadmap-edge-control button{width:100%;text-align:left;font-size:10px;color:#c4d2bd;background:#17271f;border-style:dashed;padding:8px 10px}
-    .roadmap-edge-control button:disabled{opacity:.45;cursor:not-allowed}
-    .chapter-row{display:flex;align-items:center;gap:4px;min-width:0;flex:0 0 auto}
-    .chapter-row>.chapter{flex:1;min-width:0;width:auto}
-  `;
-  document.head.appendChild(css);
-
   if (!window.LQRoadmap) {
     addButton.disabled = true;
-    if (earlierButton) earlierButton.disabled = true;
-    if (laterButton) laterButton.disabled = true;
     console.error('The roadmap data model did not load.');
     return;
   }
 
   const field = id => dialog.querySelector(`#${id}`);
-  function updateEdgeButtons() {
-    const hasYears = window.LQRoadmap.hasYears;
-    beforeWrap.hidden = !hasYears;
-    afterWrap.hidden = !hasYears;
-    earlierButton.disabled = !hasYears || window.LQRoadmap.firstYear <= 1900;
-    laterButton.disabled = !hasYears || window.LQRoadmap.lastYear >= 2200;
-  }
-
-  function open(position = 'any') {
-    dialog.querySelector('#roadmap-year-form').reset();
-    const firstYear = window.LQRoadmap.firstYear;
-    const lastYear = window.LQRoadmap.lastYear;
-    let suggestedYear = window.LQRoadmap.nextYear || new Date().getFullYear();
-    if (position === 'earlier' && firstYear !== null) suggestedYear = firstYear - 1;
-    if (position === 'later' && lastYear !== null) suggestedYear = lastYear + 1;
-    field('roadmap-year-number').value = suggestedYear;
-    dialog.querySelector('#roadmap-year-heading').textContent = position === 'earlier' && firstYear !== null
-      ? `Add a year before ${firstYear}`
-      : position === 'later' && lastYear !== null
-        ? `Add a year after ${lastYear}`
-        : 'Add a year';
+  addButton.addEventListener('click', () => {
+    field('roadmap-year-form').reset();
+    dialog.querySelector('details').open = false;
+    field('roadmap-year-number').value = window.LQRoadmap.nextYear;
     field('roadmap-year-error').textContent = '';
     dialog.showModal();
     field('roadmap-year-number').focus();
-  }
-
-  addButton.addEventListener('click', () => open());
-  document.getElementById('start-year').addEventListener('click', () => open());
-  earlierButton.addEventListener('click', () => open('earlier'));
-  laterButton.addEventListener('click', () => open('later'));
-  window.addEventListener('lifequest:roadmap-change', updateEdgeButtons);
-  dialog.querySelector('#roadmap-year-close').addEventListener('click', () => dialog.close());
-  dialog.querySelector('#roadmap-year-cancel').addEventListener('click', () => dialog.close());
+  });
+  field('roadmap-year-close').onclick = () => dialog.close();
   dialog.querySelector('#roadmap-year-form').addEventListener('submit', event => {
     event.preventDefault();
     try {
@@ -132,7 +86,9 @@
       return;
     }
 
-    let lastYear = null;
+    // Load every legacy year before the first photo read yields control.
+    // Finishing the migration must leave the user's current map in place.
+    const migrated = [];
     for (const [year, items] of [...grouped.entries()].sort((a, b) => a[0] - b[0])) {
       const first = items[0];
       const tasks = items.slice(1).map(item => ({
@@ -143,14 +99,15 @@
         window.LQRoadmap.addYear({
           year, name: first.name, description: first.description,
           done: Boolean(first.done), hasGalleryPhotos: items.some(item => item.hasPhoto),
-          tasks, silent: true
+          tasks, silent:true, select:false
         });
-        lastYear = year;
+        migrated.push([year, items]);
       } catch (error) {
         console.warn(`Could not migrate the saved ${year} milestone.`, error);
-        continue;
       }
+    }
 
+    for (const [year, items] of migrated) {
       for (const item of items) {
         try {
           const prefix = `year-gallery:${year}:legacy-${item.id}`;
@@ -171,10 +128,8 @@
       }
     }
 
-    if (lastYear !== null) window.LQRoadmap.selectYear(lastYear);
     localStorage.setItem(migrationKey, 'true');
   }
 
   migrateLegacyCustomYears();
-  updateEdgeButtons();
 })();

@@ -15,131 +15,74 @@
 
     <title>Life Quest — Sudeep's Journey</title>
 
-    <link rel="stylesheet" href="style.css?v=20261213_2">
-    <link rel="stylesheet" href="hierarchy.css?v=9">
-    <link rel="stylesheet" href="map-theme.css?v=1">
+    <link rel="stylesheet" href="style.css?v=20261213_3">
+    <link rel="stylesheet" href="hierarchy.css?v=10">
+    <link rel="stylesheet" href="map-theme.css?v=2">
 </head>
 
 <body>
 
-    <!-- ========== HEADER ========== -->
-
     <header>
-
-        <a class="brand" href="#" aria-label="Life Quest">
-            ✧
-            <span>
-                LIFE QUEST
-            </span>
-        </a>
-
-        <button id="today" class="today-button" type="button">Today</button>
-        <button id="add-year" type="button">+ Add year</button>
-        <button id="help" class="quiet">
-            ? <span>How to play</span>
-        </button>
-
+        <div class="brand">✧ <span>LIFE QUEST</span></div>
+        <section class="daily-progress" aria-label="Today's mission" aria-live="polite">
+            <div class="progress-head">
+                <strong id="daily-name"></strong>
+                <b id="daily-count"></b>
+            </div>
+            <div class="progress"><i id="daily-bar"></i></div>
+        </section>
+        <button id="today" type="button" aria-haspopup="dialog">Today</button>
+        <button id="add-year" type="button" aria-haspopup="dialog">+ Add</button>
+        <button id="menu-open" type="button" aria-haspopup="dialog" aria-controls="menu">☰ Menu</button>
     </header>
 
+    <main class="game" aria-label="Interactive life map">
+        <div class="hq-map-wrap">
+            <div id="map" role="group" aria-label="Years and months. Drag or swipe to travel along the trail." hidden></div>
+            <div id="hq-canvas" role="group" aria-label="Daily and weekly missions" hidden></div>
+        </div>
+        <div id="toast" role="status"></div>
+    </main>
 
-    <!-- ========== MAIN CONTENT ========== -->
-
-    <main>
-
-        <!-- LEFT SIDEBAR -->
-
-        <aside>
-
-            <div id="welcome" hidden>
-                <button type="button" id="dismiss-welcome" aria-label="Dismiss welcome">×</button>
-                <strong>Big dreams. One journey.</strong>
-                <p>Start with Today or add a year to plan ahead.</p>
+    <dialog id="menu" aria-labelledby="menu-title">
+        <div class="menu-heading">
+            <h1 id="menu-title">My roadmap</h1>
+            <button id="menu-close" type="button" aria-label="Close menu" autofocus>×</button>
+        </div>
+        <section class="work-progress" aria-label="Overall progress">
+            <div class="progress-head">
+                <span id="count"></span>
+                <b id="percent"></b>
             </div>
-            <h1>My roadmap</h1>
-            <section class="work-progress" aria-label="Overall progress" aria-live="polite">
-                <div class="progress-head">
-                    <span id="count"></span>
-                    <b id="percent"></b>
-                </div>
-                <div id="progress-track" class="progress" hidden>
-                    <i id="bar"></i>
-                </div>
-                <div id="achieved" hidden></div>
-            </section>
-            <!-- Year navigation and controls for extending both ends -->
-            <div class="roadmap-edge-control" id="roadmap-before-wrap" hidden>
-                <button id="add-earlier-year" type="button">+ Add an earlier year</button>
-            </div>
-            <nav id="chapters" aria-label="Choose a destination"></nav>
-            <div class="roadmap-edge-control" id="roadmap-after-wrap" hidden>
-                <button id="add-later-year" type="button">+ Add a later year</button>
-            </div>
-
-        </aside>
-
-
-        <!-- ========== INTERACTIVE MAP ========== -->
-
-        <section class="game" aria-label="Interactive life map">
-
-            <div class="hq-map-wrap">
-                <div id="map" role="group" aria-label="Years and months. Drag or swipe to travel along the trail."></div>
-                <div class="map-top">
-                    <div class="region" id="region-tag">
-                        <strong id="location"></strong>
-                        <span id="maptitle"></span>
-                    </div>
-                    <div class="map-buttons">
-                        <button id="theme-toggle" type="button">🌙 Night</button>
-                        <button id="hq-photo-month" type="button" hidden>Month photos</button>
-                        <button id="overview" type="button" aria-pressed="false" hidden>
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                                <path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/>
-                            </svg>
-                            <span>World view</span>
-                        </button>
-                    </div>
-                </div>
-                <div id="empty-roadmap" hidden>
-                    <h2>Start your journey</h2>
-                    <button id="start-year" type="button">+ Add your first year</button>
-                </div>
-            </div>
-
-            <!-- Map Bottom Controls -->
-            <div class="map-bottom">
-
-                <span id="map-instructions">
-                    Drag or swipe to navigate
-                    <em>·</em>
-                    Tap a stop for photos and plans
-                </span>
-
-                <button id="map-theme-open" type="button" aria-haspopup="dialog">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M2 20 9 7l5 9 3-5 5 9Z"/><circle cx="17" cy="5" r="2.5"/>
-                    </svg>
-                    Theme
-                </button>
-
-                <!-- Daily Review -->
-                <button id="review-open" type="button">
-                    📔 Daily Review
-                </button>
-
-                <button id="recenter" type="button" title="Return to the selected stop">
-                    ◎ Find me
-                </button>
-
-            </div>
-
-            <!-- Notification -->
-            <div id="toast" role="status"></div>
-
+            <div id="progress-track" class="progress" hidden><i id="bar"></i></div>
+            <div id="achieved" hidden></div>
         </section>
 
+        <div id="calendar-nav" hidden>
+            <nav id="hq-crumbs" aria-label="Parent maps"></nav>
+            <details id="calendar-stops">
+                <summary id="hq-side-title"></summary>
+                <div id="hq-progress-label"></div>
+                <nav id="hq-list" aria-label="Choose a week or day"></nav>
+            </details>
+        </div>
+        <p id="empty-roadmap" hidden>Open Today to start planning or use + Add to choose a year.</p>
+        <nav id="chapters" aria-label="Choose a year"></nav>
+        <div id="year-menu" popover="auto" role="group" aria-label="Year options">
+            <button id="year-edit" type="button">Edit year</button>
+            <button id="year-delete" type="button">Delete year</button>
+        </div>
 
-    </main>
+        <div class="menu-actions">
+            <button id="overview" type="button" aria-pressed="false" hidden><span>World view</span></button>
+            <button id="hq-overview" type="button" aria-pressed="false" hidden><span>World view</span></button>
+            <button id="recenter" type="button">Find me</button>
+            <button id="review-open" type="button">Daily Review</button>
+            <button id="map-theme-open" type="button" aria-haspopup="dialog">Theme</button>
+            <button id="theme-toggle" type="button">Night mode</button>
+            <button id="help" type="button">Help</button>
+        </div>
+    </dialog>
 
     <dialog id="map-theme" aria-labelledby="map-theme-title">
         <button class="close" type="button" aria-label="Close map theme">×</button>
@@ -154,11 +97,6 @@
         </label>
     </dialog>
 
-    <div id="year-menu" popover="auto" role="group" aria-label="Year options">
-        <button id="year-edit" type="button">Edit year</button>
-        <button id="year-delete" type="button">Delete year</button>
-    </div>
-
     <!-- Every level uses the same plan editor. -->
     <dialog id="hq-editor-dialog" aria-labelledby="hq-heading">
         <div class="plan-heading">
@@ -169,22 +107,15 @@
             <button id="hq-editor-close" type="button" aria-label="Close editor">×</button>
         </div>
         <div class="plan-body">
-            <div class="plan-fields">
-                <label>Title
-                    <input id="hq-title" type="text" maxlength="100" autocomplete="off">
-                </label>
-                <label>Main objective
-                    <textarea id="hq-desc" rows="2" placeholder="What do you want to achieve?"></textarea>
-                </label>
-                <label id="year-description-wrap" hidden>Description
-                    <textarea id="year-description" rows="2"></textarea>
-                </label>
-            </div>
+            <label>Mission name
+                <input id="hq-title" type="text" maxlength="100" autocomplete="off">
+            </label>
 
             <div class="quest-heading">
                 <h3>Quests</h3>
                 <span id="quest-count"></span>
             </div>
+            <div id="quest-progress" class="progress" hidden><i id="quest-bar"></i></div>
             <div id="hq-tasks"></div>
             <form id="quest-form">
                 <input id="hq-new-task" type="text" maxlength="160" required autocomplete="off"
@@ -192,19 +123,26 @@
                 <button id="hq-add-task" type="submit">+ Add</button>
             </form>
 
-            <label class="plan-notes">Notes
-                <textarea id="hq-notes" rows="2" placeholder="Ideas, reminders or reflections"></textarea>
-            </label>
-
-            <div class="plan-actions">
-                <button id="hq-journal" type="button" hidden>Daily Review</button>
-                <button id="hq-photo-view" type="button">Photos</button>
-                <button id="hq-upload-btn" type="button">Add photos</button>
-                <input id="hq-upload" type="file" accept="image/*" multiple hidden>
-                <button id="hq-advance" type="button" hidden></button>
-            </div>
+            <button id="hq-advance" type="button" hidden></button>
             <details id="plan-more">
                 <summary>More options</summary>
+                <div class="plan-fields">
+                    <label>Main objective
+                        <textarea id="hq-desc" rows="2" placeholder="What do you want to achieve?"></textarea>
+                    </label>
+                    <label id="year-description-wrap" hidden>Description
+                        <textarea id="year-description" rows="2"></textarea>
+                    </label>
+                    <label>Notes
+                        <textarea id="hq-notes" rows="2" placeholder="Ideas, reminders or reflections"></textarea>
+                    </label>
+                </div>
+                <div class="plan-actions">
+                    <button id="hq-journal" type="button" hidden>Daily Review</button>
+                    <button id="hq-photo-view" type="button">Photos</button>
+                    <button id="hq-upload-btn" type="button">Add photos</button>
+                    <input id="hq-upload" type="file" accept="image/*" multiple hidden>
+                </div>
                 <a id="hq-calendar" target="_blank" rel="noopener noreferrer">Open in Google Calendar ↗</a>
             </details>
         </div>
@@ -228,12 +166,12 @@
 
         <h2>Build your roadmap</h2>
 
-        <p>Choose Today to plan your day. Your current year is added if it’s missing.</p>
-        <p>Add a year to see all twelve months. Use ⋮ beside a year to edit or delete it.</p>
-        <p>Drag the trail to travel between months. Use World view to see your years and Explore months to see one year in full.</p>
-        <p>Tap any stop for photos and plans. Sign in to keep up to 10 photos per stop or quest.</p>
-        <p>Use Edit to add quests, notes and photos. Open More options for Google Calendar.</p>
-        <p>Progress counts the quests you add. Completed years, months, weeks and days are listed separately.</p>
+        <p>Today opens your Daily Mission. Give it a name and add quests. Your top bar tracks today’s quests.</p>
+        <p>Choose This week in Menu for nearby days. Drag or swipe the trail. Tap a stop to plan it, or use its camera for photos. Planning your first day adds its year.</p>
+        <p>Use + Add for any year. Tap a year and choose Explore months, then open a month for weeks and a week for days.</p>
+        <p>Menu takes you back to parent maps, saved years and overall progress. Use ⋮ beside a year to edit or delete it.</p>
+        <p>More options holds notes, photos and Google Calendar. Sign in for up to 10 photos per stop or quest.</p>
+        <p>Complete marks a mission finished. Your quest progress changes when you check off quests.</p>
         <button id="start" class="primary">
             Let's explore →
         </button>
@@ -361,16 +299,16 @@
     <!-- Optional private cloud connection: configure cloud-config.js + SQL first -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="cloud-config.js"></script>
-    <script src="cloud-sync.js?v=5"></script>
+    <script src="cloud-sync.js?v=6"></script>
     <script src="milestone-model.js?v=2"></script>
-    <script src="map-theme.js?v=1"></script>
-    <script src="trail.js?v=2"></script>
-    <script src="app.js?v=20261213_2"></script>
+    <script src="map-theme.js?v=2"></script>
+    <script src="trail.js?v=3"></script>
+    <script src="app.js?v=20261213_3"></script>
     <script src="dream-gallery.js?v=3"></script>
-    <script src="roadmap-manager.js?v=7"></script>
+    <script src="roadmap-manager.js?v=8"></script>
     <script src="month-visions.js?v=5"></script>
-    <script src="hierarchy.js?v=12"></script>
-    <script src="viewer-layout.js?v=5"></script>
+    <script src="hierarchy.js?v=13"></script>
+    <script src="viewer-layout.js?v=6"></script>
 </body>
 </html>
 

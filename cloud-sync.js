@@ -41,9 +41,9 @@
   const button = document.createElement('button');
   button.type = 'button';
   button.id = 'lifequest-cloud-open';
-  button.textContent = '☁ Sign in';
+  button.textContent = 'Cloud sign in';
   button.title = 'Sign in to view photos and manage private cloud backups';
-  document.querySelector('header')?.appendChild(button);
+  document.querySelector('#menu .menu-actions').appendChild(button);
   const dialog = document.createElement('dialog');
   dialog.id = 'lifequest-cloud-dialog';
   dialog.setAttribute('aria-label','Cloud backup');
@@ -67,7 +67,6 @@
     .lqc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
     .lqc-actions button{flex:1;min-width:130px;font-size:11px}
     #lqc-status{color:#e5c784;min-height:30px;overflow-wrap:anywhere}
-    #lifequest-cloud-open{font-size:11px;color:#e5c784}
     #lifequest-cloud-dialog hr{border:none;border-top:1px solid #3e5943;margin-top:18px}`;
   document.head.appendChild(css);
   const el = id => dialog.querySelector('#'+id);
@@ -83,10 +82,10 @@
     try {
       const u = await user();
       el('lqc-user').textContent = `Signed in as ${u.email}`;
-      button.textContent = '☁ Cloud';
+      button.textContent = 'Cloud';
     } catch {
       el('lqc-user').textContent = 'Not signed in. Photos are hidden until you sign in.';
-      button.textContent = '☁ Sign in';
+      button.textContent = 'Cloud sign in';
     }
   }
   sessionLabel();
