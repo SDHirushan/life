@@ -2,28 +2,40 @@
 window.LQTrail = (() => {
   'use strict';
   const width = 1024, height = 1536;
-  // Overlap the mist at the summit with the forest floor of the next year.
+  // Blend the summit into the foot of the following year's route.
   const stride = height - 128;
 
-  // Coordinates follow the bends, gate and bridge in the 1024 × 1536 trail art.
-  const trail = [
-    'M 442 1376 C 430 1335 571 1301 557 1225 S 492 1142 563 1074',
-    'C 651 991 543 976 469 904 S 514 839 417 744',
-    'C 398 695 527 682 627 642 S 593 541 554 513',
-    'C 509 479 587 461 521 429 S 311 367 408 313',
-    'C 484 272 636 250 530 203 S 429 175 375 137'
-  ];
-
-  const fullTrail = trail.join(' ');
-  const shortTrail = 'M 469 904 C 390 830 516 837 417 744 ' + trail[2];
-  const joinYears = ' C 340 75 435 22 442 ' + (1376 - stride);
+  // Each 1024 × 1536 illustration has its own road. Short weeks use just
+  // the section between the gate and the bridge.
+  const routes = {
+    forest: {
+      start: 'M442 1376 C430 1335 571 1301 557 1225 S492 1142 563 1074 C651 991 543 976 469 904',
+      short: 'M469 904',
+      crossing: 'C390 830 516 837 417 744 C398 695 527 682 627 642 S593 541 554 513',
+      end: 'C509 479 587 461 521 429 S311 367 408 313 C484 272 636 250 530 203 S429 175 375 137',
+      join: 'C340 75 435 22 442 ' + (1376 - stride)
+    },
+    battlefield: {
+      start: 'M546 1376 C501 1322 434 1282 477 1206 S635 1103 573 1024 Q537 959 465 904',
+      short: 'M465 904',
+      crossing: 'C426 870 536 820 483 753 S701 646 677 577 Q647 536 586 505',
+      end: 'C548 481 561 447 494 411 S339 338 461 285 S611 224 476 188 S413 162 434 137',
+      join: 'C381 95 488 35 546 ' + (1376 - stride)
+    }
+  };
+  function routePath(count, connected = false) {
+    const route = routes[document.documentElement.dataset.scenery];
+    if (count < 4) return route.short + route.crossing;
+    return route.start + route.crossing + route.end + (connected ? route.join : '');
+  }
 
   // Measure one painting once per stop count, regardless of zoom or year count.
   const samples = new Map();
   function sampleTrail(count) {
-    if (samples.has(count)) return samples.get(count);
+    const key = document.documentElement.dataset.scenery + count;
+    if (samples.has(key)) return samples.get(key);
     const route = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    route.setAttribute('d', count < 4 ? shortTrail : fullTrail);
+    route.setAttribute('d', routePath(count));
     const length = route.getTotalLength();
     const bottom = route.getPointAtLength(0), top = route.getPointAtLength(length);
     // Equal vertical spacing keeps dates apart even where the road turns.
@@ -40,7 +52,7 @@ window.LQTrail = (() => {
       }
       return route.getPointAtLength(high);
     });
-    samples.set(count, points);
+    samples.set(key, points);
     return points;
   }
 
@@ -131,7 +143,7 @@ window.LQTrail = (() => {
     const tile = document.createElement('div');
     tile.className = 'hq-landscape';
     if (count > 1) {
-      const path = (count < 4 ? shortTrail : fullTrail) + (connected ? joinYears : '');
+      const path = routePath(count, connected);
       tile.innerHTML = `
         <svg viewBox="0 0 1024 1536" fill="none" aria-hidden="true">
           <path class="hq-route-edge" vector-effect="non-scaling-stroke" d="${path}"/>
@@ -150,11 +162,11 @@ window.LQTrail = (() => {
     const markers = scene.lastElementChild;
     let stops = [], points = [], visible = [];
     let selected = 0, focus = 0, view = 'focus', centered = -1;
-    let cameraTop = 0, minTop = 0, maxTop = 0, scale = 1, mapHeight = 0;
+    let cameraTop = 0, minTop = 0, maxTop = 0, scale = 1, mapWidth = 0, mapHeight = 0;
     let drag = null;
     let topFade = 0, bottomFade = 0;
 
-    function render() {
+    function render(lookAt) {
       centered = -1;
       terrain.classList.toggle('is-empty', !stops.length);
       if (!stops.length) {
@@ -164,6 +176,8 @@ window.LQTrail = (() => {
         markers.replaceChildren();
         terrain.classList.remove('is-wide');
         overview.hidden = true;
+        scene.removeAttribute('style');
+        position(0);
         return;
       }
       // The full trail joins consecutive years. The two zoomed-out views
@@ -196,13 +210,14 @@ window.LQTrail = (() => {
         };
         return button;
       }));
-      position(focus);
+      position(lookAt ?? focus);
       if (restoreFocus) markers.children[focus].focus({preventScroll:true});
     }
 
     function panTo(top, target) {
       cameraTop = Math.max(minTop, Math.min(maxTop, top));
       scene.style.transform = `translate3d(-50%, ${cameraTop}px, 0)`;
+      window.LQScenery.position(scene, mapWidth, mapHeight, cameraTop, scale, panels.childElementCount, stride);
       let nearest = focus, distance = Infinity;
       points.forEach((point, i) => {
         const y = cameraTop + point.y * scale;
@@ -225,15 +240,26 @@ window.LQTrail = (() => {
 
     function position(index) {
       const w = terrain.clientWidth, h = terrain.clientHeight;
-      if (!w || !h || !points.length) return;
+      if (!w || !h) return;
+      if (!points.length) {
+        // Match the cover sizing and vertical position of the empty map.
+        const cover = Math.max(w / width, h / height);
+        window.LQScenery.position(scene, w, h, (h - cover * height) * .53, cover, 1, stride);
+        return;
+      }
       const first = points[0], last = points[points.length - 1];
       const span = first.y - last.y;
+      mapWidth = w;
       mapHeight = h;
       const compact = h < 450;
       const dense = (compact && points.length >= 6) || (roadmap && points.length >= 10);
       const inset = dense ? (compact ? 72 : 76) : Math.min(106, Math.max(92, h * .18));
       const bottomInset = dense ? (compact ? 26 : 42) : (roadmap || compact ? 58 : inset);
-      const zoom = roadmap ? Math.min(1.16, (w - 76) / 326, h / 400) : Math.min(.74, w / 490);
+      // On narrow screens keep the camp and the fires either side of the
+      // battlefield road in view, with at least 58px between month markers.
+      const battle = document.documentElement.dataset.scenery === 'battlefield';
+      const roadZoom = battle ? Math.max(.57, w / 660) : (w - 76) / 326;
+      const zoom = roadmap ? Math.min(1.16, roadZoom, h / 400) : Math.min(.74, w / (battle ? 590 : 490));
       const normal = Math.max(w / width, h / height, zoom);
       const fit = span > 0 ? Math.max(1, h - inset - bottomInset) / span : normal;
       overview.hidden = span === 0 || (!roadmap && span * normal <= h - 184);
@@ -261,7 +287,10 @@ window.LQTrail = (() => {
       points.forEach((point, i) => {
         const button = markers.children[i];
         const x = w / 2 + (point.x - width / 2) * scale;
-        const left = tiny ? i % 2 === 1 : x > w / 2;
+        // Keep the camp in view where the label fits to the right.
+        const camp = battle && roadmap && !overviewMode && i % sectionSize === 3 &&
+          w - x >= (visible[i].title === visible[i].compact ? 140 : 300);
+        const left = tiny ? i % 2 === 1 : x > w / 2 && !camp;
         const room = left ? x : w - x;
         button.classList.toggle('label-left', left);
         button.style.left = `${point.x * scale}px`;
@@ -318,6 +347,7 @@ window.LQTrail = (() => {
       render();
     };
     new ResizeObserver(() => position(focus)).observe(terrain);
+    window.addEventListener('lifequest:scenery-change', () => render(centered < 0 ? focus : centered));
 
     function center() {
       view = 'focus';

@@ -44,13 +44,13 @@ body.hq-active {overflow:hidden}
 .hq-terrain.is-dragging .hq-marker {cursor:grabbing}
 .hq-terrain.is-fixed,.hq-terrain.is-empty {cursor:default}
 .hq-terrain.is-empty {
-  background:linear-gradient(#09201d44,#071b19a8),url("assets/mission-trail.png") center 53%/cover;
+  background:linear-gradient(var(--empty-shade)),var(--trail-art) center 53%/cover;
 }
 .hq-terrain.is-wide::before {
   content:"";
   position:absolute;
   inset:-32px;
-  background:url("assets/mission-trail.png") center/cover;
+  background:var(--trail-art) center/cover;
   filter:blur(20px) brightness(.42) saturate(.75);
 }
 .hq-scene {position:absolute;top:0;left:50%}
@@ -59,7 +59,7 @@ body.hq-active {overflow:hidden}
   content:"";
   position:absolute;
   inset:0;
-  background:url("assets/mission-trail.png") center/100% 100%;
+  background:var(--trail-art) center/100% 100%;
 }
 /* Blend only the overlapping 128 pixels, leaving the dotted path continuous. */
 .hq-landscape + .hq-landscape::before {

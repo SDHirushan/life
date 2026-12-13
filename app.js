@@ -909,55 +909,6 @@ renderRoadmap();
   });
 })();
 
-/* =====================================
-   MAP DAY / NIGHT MODE
-   Keep this after the original Life Quest
-   map and Daily Review code.
-===================================== */
-(() => {
-    const game = document.querySelector('.game');
-    const toggle = document.getElementById('theme-toggle');
-
-    // If the optional button is not in HTML, the map still works.
-    if (!game || !toggle) return;
-
-    let mode = 'day';
-
-    try {
-        if (localStorage.getItem('lifequest-map-mode') === 'night') {
-            mode = 'night';
-        }
-    } catch (error) {
-        // Storage may be disabled; day mode still works.
-    }
-
-    function updateLighting() {
-        const isNight = mode === 'night';
-        game.classList.toggle('night-mode', isNight);
-        toggle.textContent = isNight ? '☀️ Day' : '🌙 Night';
-        toggle.setAttribute('aria-pressed', String(isNight));
-        toggle.title = isNight ? 'Switch to day mode' : 'Switch to night mode';
-    }
-
-
-    
-
-    toggle.addEventListener('click', () => {
-        mode = mode === 'day' ? 'night' : 'day';
-        updateLighting();
-
-        try {
-            localStorage.setItem('lifequest-map-mode', mode);
-        } catch (error) {
-            // The toggle continues to work without permanent storage.
-        }
-    });
-
-    updateLighting();
-})();
-
-
-
 // Year landmarks share Dream Mode with the month, week and day maps.
 function openDreamScene(index) {
   if (!chapters.length) return;

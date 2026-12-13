@@ -5,6 +5,7 @@
 - **Today** opens the editor for the current local date, including from the week and day maps. If the current year is missing, Life Quest adds it to the roadmap.
 - Drag, swipe or scroll along the trail. A crown marks a year, a sunrise marks a month, a summit marks a week and a compass marks a day. Completed stops show a check mark.
 - **World view** shows the years on your roadmap. With just one year, it shows the twelve months. Tap a year and choose **Explore months** to zoom out to that year. **Find me** returns to the selected stop.
+- **Theme** below the roadmap switches all four maps between **Battlefield** and **Forest**. Battlefield is the default. Turn off **Rain, smoke and embers** to keep the image still. The map also honors the device's reduced motion setting.
 - Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and their local photos. The separate Daily Review journal keeps its entries.
 - Tap a map stop and choose **Edit**. Years, months, weeks and days share one editor. Changes save in the browser. Expand **More options** for Google Calendar.
 - Add quests and check them off as you finish. Open **Details** for a description and photos. Earlier extra milestones appear as quests with their original photos.
@@ -22,9 +23,9 @@ Choose **Explore weeks** from a month or **Explore days** from a week. Selecting
 
 ## Run the app
 
-Keep the project files together, including `assets/mission-trail.png`. Serve the folder with a static web server or use the existing hosted site. No build step is required. Use the same browser profile and URL to keep access to local data.
+Keep the project files together, including `assets/battlefield-trail.png` and `assets/mission-trail.png`. Serve the folder with a static web server or use the existing hosted site. No build step is required. Use the same browser profile and URL to keep access to local data.
 
-Keep the script order in `index.html`. The cloud scripts initialize authentication. `milestone-model.js` normalizes quests and counts completed work. `trail.js` draws the path and handles navigation at all four levels. It loads before `app.js`, which supplies the roadmap, local plans and photo storage. `dream-gallery.js` handles the shared viewer and `viewer-layout.js` runs the shared editor. `roadmap-manager.js`, `month-visions.js` and `hierarchy.js` connect the map controls.
+Keep the script order in `index.html`. The cloud scripts initialize authentication. `milestone-model.js` normalizes quests and counts completed work. `map-theme.js` sets the scenery and lighting before `trail.js` draws the corresponding route at all four levels. `app.js` supplies the roadmap, local plans and photo storage. `dream-gallery.js` handles the shared viewer and `viewer-layout.js` runs the shared editor. `roadmap-manager.js`, `month-visions.js` and `hierarchy.js` connect the map controls.
 
 Planning works locally. Photo controls require a signed-in session. Signing out hides photos and leaves browser copies in place. Use **Save to Cloud** to back up changes.
 

@@ -1,0 +1,116 @@
+/* Shared scenery for the trail, the first visit and empty galleries. */
+:root {
+  --trail-art:url("assets/mission-trail.png");
+  --empty-shade:#09201d44,#071b19a8;
+}
+.battle-weather {position:absolute;top:0;left:50%;pointer-events:none}
+#map-theme-open {display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#map-theme {width:min(400px,94vw);padding:24px}
+#map-theme h2 {font:700 22px Manrope,sans-serif;margin:0 0 18px}
+#map-theme input {margin:0;accent-color:var(--gold);width:16px;height:16px;flex:none}
+.scenery-choices {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.scenery-choices label {
+  display:flex;
+  align-items:flex-end;
+  gap:8px;
+  min-height:142px;
+  padding:12px;
+  font-size:13px;
+  font-weight:700;
+  background:linear-gradient(transparent 43%,#080d12ef 95%),var(--preview) center 75%/cover;
+  border:2px solid var(--line);
+  border-radius:10px;
+  cursor:pointer;
+}
+.scenery-choices label:first-child {--preview:url("assets/battlefield-trail.png")}
+.scenery-choices label:last-child {--preview:url("assets/mission-trail.png")}
+.scenery-choices label:has(:checked),.scenery-choices label:hover {border-color:var(--gold)}
+.scenery-motion {display:flex;align-items:center;gap:10px;margin-top:20px;cursor:pointer}
+.scenery-motion:has(:disabled) {cursor:default;color:#acb7b4}
+.scenery-motion small {display:block;margin-top:4px}
+.scenery-motion small:empty {display:none}
+@media(max-width:380px) {
+  .map-bottom {gap:5px;padding-inline:8px}
+  .map-bottom button {padding-inline:8px}
+  #map-theme {padding:18px}
+  .scenery-choices label {padding:9px;font-size:12px}
+}
+
+/* Steel, charcoal and warm brass around the battlefield. */
+:root[data-scenery=battlefield] {
+  --trail-art:url("assets/battlefield-trail.png");
+  --empty-shade:#0d131b14,#0b0e1459;
+  --ink:#f1f1ed;
+  --muted:#a4b1bf;
+  --gold:#f2c17c;
+  --line:#343e49;
+  --panel:#11161c;
+  --raised:#1d252e;
+}
+[data-scenery=battlefield] :is(body,header,.hq-header,.map-bottom,.hq-overlay,.hq-map-wrap,.dream-bottom,.dream-top) {
+  background:var(--panel);
+  border-color:var(--line);
+  color:var(--ink);
+}
+[data-scenery=battlefield] :is(main>aside,.hq-sidebar) {
+  background:linear-gradient(155deg,#1a222b,#0e131a 85%);
+  border-color:var(--line);
+}
+[data-scenery=battlefield] :is(.game,.hq-progress,.progress) {background:#303944}
+[data-scenery=battlefield] :is(#welcome,#year-menu,#map-theme) {
+  background:var(--raised);
+  border-color:#495561;
+}
+[data-scenery=battlefield] dialog::backdrop {background:#070b12c9}
+[data-scenery=battlefield] :is(.progress-head,.hq-sublabel,.hq-brand small,.hq-sidebar p,.hq-stop small,#welcome p,#map-instructions) {color:#b9c6d3}
+[data-scenery=battlefield] :is(header button,.map-bottom button,.roadmap-edge-control button,.hq-header button,.hq-sidebar button,.dream-controls button,.dream-top button),
+[data-scenery=battlefield] :is(#review-open,#dream-close) {
+  background:var(--raised);
+  border-color:#404b58;
+  color:#e2e5e7;
+}
+[data-scenery=battlefield] :is(header,.map-bottom,.hq-header,.hq-sidebar,.dream-controls,.roadmap-edge-control) button:hover {
+  border-color:var(--gold);
+  color:var(--gold);
+}
+[data-scenery=battlefield] :is(.hq-brand,.hq-crumbs strong,#add-year,#lifequest-cloud-open,#hq-month-vision,#hq-edit-stop,#review-open,#dream-explore) {color:var(--gold)}
+[data-scenery=battlefield] :is(.chapter.active,.hq-stop.active,.year-options:hover) {border-color:#a88252;background:#372e26}
+[data-scenery=battlefield] :is(.chapter:not(.active) .num,.hq-number) {border-color:#566372;color:#d6d9dc}
+[data-scenery=battlefield] :is(#today,#hq-today,#dream-sign-in,#dream-add-photo) {background:var(--gold);color:#191915;border-color:var(--gold)}
+[data-scenery=battlefield] :is(#today,#hq-today,#dream-sign-in,#dream-add-photo):hover {background:#ffda9d}
+[data-scenery=battlefield] :is(.map-buttons button,.hq-overview,.hq-map-hint) {
+  background:#0d141cf2;
+  border-color:#c9b69a73;
+  box-shadow:0 2px 7px #05080c40;
+}
+[data-scenery=battlefield] .hq-map-wrap::after {
+  background:linear-gradient(#090e17ab,transparent 105px,transparent calc(100% - 70px),#090c129c);
+}
+[data-scenery=battlefield] .hq-route-edge {stroke:#150e09c2;stroke-width:6.5}
+[data-scenery=battlefield] .hq-route-light {stroke:#ffd18b;stroke-width:3.6}
+[data-scenery=battlefield] .hq-marker:not(.is-done) {
+  --metal:#ddba85;
+  --shade:#906444;
+  --shine:#fff3d7;
+  --dial:#454b51;
+  --dial-bottom:#111820;
+  --rim:linear-gradient(150deg,#f4debb,#69665f 44%,#d8ccb2 70%,#655642);
+}
+[data-scenery=battlefield] .hq-marker[aria-current=true]:not(.is-done) {
+  --dial:#804426;
+  --metal:#ffab4b;
+  --edge:#ffcc78;
+  --rim:conic-gradient(from -30deg,#a65825,#ffb456 9%,#fff6cf 15%,#bb6227 30%,#ffde8e 41%,#b55b19 54%,#ffbf69 69%,#fff6cc 78%,#a65825);
+}
+[data-scenery=battlefield] .hq-dial {box-shadow:0 0 0 2px #0b1019,0 4px 0 2px #0b0e13,0 9px 16px 2px #0009}
+[data-scenery=battlefield] .hq-tag {
+  background:linear-gradient(120deg,#1c232cf7,#0e131bf2);
+  box-shadow:0 5px 16px #0008,inset 0 1px #fff1;
+}
+[data-scenery=battlefield] .hq-tag-date {color:#d0d6db}
+#map.is-tight:not(.is-wide) .hq-tag-count {display:block;padding:3px 5px;font-size:11px;margin-left:6px}
+#map.is-tight:not(.is-wide) .hq-tag-title {font-size:13px}
+[data-scenery=battlefield].night-mode .hq-landscape::before,
+[data-scenery=battlefield].night-mode .hq-terrain.is-empty {
+  filter:brightness(.63) contrast(1.07) saturate(.88);
+}

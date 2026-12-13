@@ -276,11 +276,11 @@ header .quiet span{display:none}}
 /* ========== DAY / NIGHT MODE ========== */
 
 /* Dim the painting while keeping the route and labels readable. */
-.game.night-mode .hq-landscape::before,
-.game.night-mode .hq-terrain.is-empty {
+.night-mode .hq-landscape::before,
+.night-mode .hq-terrain.is-empty {
     filter:brightness(.55) saturate(.8) hue-rotate(12deg);
 }
-.game.night-mode #theme-toggle {border-color:#9aaddb;color:#e0e9ff}
+.night-mode #theme-toggle {border-color:#9aaddb;color:#e0e9ff}
 @media(prefers-reduced-motion:no-preference) {
     .hq-landscape::before,.hq-terrain.is-empty {transition:filter .5s ease}
 }
@@ -415,7 +415,7 @@ body:has(.dream-dialog[open]) { overflow: hidden; }
     text-align: center;
     padding: 14px;
     color: #f0dfa9;
-    background: linear-gradient(#07170fc9, #07170fe8), url("assets/mission-trail.png") center 42% / cover;
+    background: linear-gradient(#080f17bd, #060d15e6), var(--trail-art) center 42% / cover;
 }
 
 .dream-empty strong { font-size: clamp(20px, 4.8vw, 42px); }

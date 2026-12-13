@@ -4,6 +4,8 @@ Choose Today to open today's plan. Life Quest adds the current year if
 your roadmap doesn't have it yet. Use + Add year to plan ahead.
 
 - Open ⋮ beside a year to edit or delete it. Deletion asks for confirmation.
+- Choose Theme below the map to switch between Battlefield and Forest
+  or turn off rain, smoke and embers. Your browser remembers the settings.
 - Drag the trail to move between months and years. World view shows all
   your years, or all twelve months if you have one year. Tap a year and
   choose Explore months to see that year. Find me returns to your selection.
