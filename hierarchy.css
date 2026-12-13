@@ -1,4 +1,4 @@
-/* Life Quest: real calendar week/day maps */
+/* Life Quest calendar maps and shared trail */
 body.hq-active {overflow:hidden}
 .hq-overlay[hidden],#hq-editor-dialog [hidden],html.lq-photos-locked #hq-upload-btn{display:none!important}
 .hq-overlay{position:fixed;inset:0;z-index:80;background:#0b1b14;color:#e9ebdb;font-family:'DM Sans',sans-serif;display:flex;flex-direction:column}
@@ -32,7 +32,7 @@ body.hq-active {overflow:hidden}
   overflow:hidden;
   background:#102522;
 }
-#hq-canvas {
+.hq-terrain {
   position:absolute;
   inset:0;
   overflow:clip;
@@ -40,28 +40,44 @@ body.hq-active {overflow:hidden}
   user-select:none;
   cursor:grab;
 }
-#hq-canvas.is-dragging,
-#hq-canvas.is-dragging .hq-marker {cursor:grabbing}
-#hq-canvas.is-wide {cursor:default}
-#hq-canvas.is-wide::before {
+.hq-terrain.is-dragging,
+.hq-terrain.is-dragging .hq-marker {cursor:grabbing}
+.hq-terrain.is-fixed,.hq-terrain.is-empty {cursor:default}
+.hq-terrain.is-empty {
+  background:linear-gradient(#09201d44,#071b19a8),url("assets/mission-trail.png") center 53%/cover;
+}
+.hq-terrain.is-wide::before {
   content:"";
   position:absolute;
   inset:-32px;
   background:url("assets/mission-trail.png") center/cover;
   filter:blur(20px) brightness(.42) saturate(.75);
 }
-#hq-scene {position:absolute;top:0;left:50%}
-.hq-landscape {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.is-wide .hq-landscape {
-  mask-image:linear-gradient(to right,transparent,#000 17%,#000 83%,transparent);
+.hq-scene {position:absolute;top:0;left:50%}
+.hq-landscape {position:absolute;left:0;width:100%;aspect-ratio:2/3;pointer-events:none}
+.hq-landscape::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:url("assets/mission-trail.png") center/100% 100%;
 }
-.hq-landscape use {
+/* Blend only the overlapping 128 pixels, leaving the dotted path continuous. */
+.hq-landscape + .hq-landscape::before {
+  mask-image:linear-gradient(transparent,#000 8.333%);
+}
+.hq-landscape svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.is-wide .hq-landscape {
+  mask-image:linear-gradient(to right,transparent,#000 17%,#000 83%,transparent),
+    linear-gradient(transparent,#000 7%,#000 92%,transparent);
+  mask-composite:intersect;
+}
+.hq-landscape path {
   stroke-linecap:round;
   stroke-dasharray:.1 13;
 }
 .hq-route-edge {stroke:#36220894;stroke-width:6}
 .hq-route-light {stroke:#ffefaf;stroke-width:3.4}
-.is-tight .hq-landscape use {stroke-dasharray:.1 8}
+.is-tight .hq-landscape path {stroke-dasharray:.1 8}
 .hq-map-wrap::after {
   content:"";
   position:absolute;
@@ -128,7 +144,7 @@ body.hq-active {overflow:hidden}
   box-shadow:0 0 0 2px #0c211bd9,0 4px 0 2px #0f211e,0 10px 14px 2px #04140fa3;
   transition:transform .18s ease-out;
 }
-.hq-dial svg {
+.hq-dial > svg:first-child {
   width:89%;
   aspect-ratio:1;
   display:block;
@@ -136,6 +152,20 @@ body.hq-active {overflow:hidden}
   background:radial-gradient(ellipse at 45% 32%,var(--dial),var(--dial-bottom) 74%);
   box-shadow:inset 0 1px 5px #000c,0 0 0 1px #17211c,0 1px 1px #fff9;
 }
+.hq-photo-badge {
+  position:absolute;
+  right:-4px;
+  bottom:-2px;
+  width:24px;
+  height:24px;
+  padding:4px;
+  border-radius:50%;
+  background:#122823;
+  color:var(--shine);
+  border:1px solid var(--metal);
+}
+html.lq-photos-locked .hq-photo-badge,.is-tight .hq-photo-badge {display:none}
+.hq-tag-compact {display:none}
 .hq-dial::before,.hq-dial::after {
   content:"";
   position:absolute;
@@ -255,12 +285,16 @@ body.hq-active {overflow:hidden}
 .is-tight .hq-tag-date {font-size:11px}
 .is-tight .hq-tag::after,.is-tight .hq-tag-count {display:none}
 .is-compact.is-wide ~ .hq-map-hint {display:none}
-.is-tiny .hq-marker {--size:28px;min-height:35px}
-.is-tiny .hq-marker[aria-current=true] {--size:31px}
+.is-tiny .hq-marker {--size:25px;min-height:29px}
+.is-tiny .hq-marker[aria-current=true] {--size:29px}
 .is-tiny .hq-marker[aria-current=true] .hq-dial::before {inset:-4px}
 .is-tiny .hq-tag {padding:5px 8px}
 .is-tiny .hq-tag-title {display:none}
 .is-tiny .hq-tag-date {color:var(--shine)}
+.is-tiny .hq-tag:has(.hq-tag-compact) .hq-tag-date {display:none}
+.is-tiny .hq-tag-compact {display:block;font-size:12px;font-weight:600;color:var(--shine)}
+.is-tiny .hq-marker[data-kind=year] .hq-tag-compact {color:var(--gold)}
+.hq-map-wrap:has(.is-wide)::after {display:none}
 
 #hq-photo-month{font-size:11px}
 #hq-edit-stop{border-color:#7b7446;color:#efd995}
@@ -286,7 +320,7 @@ body.hq-active {overflow:hidden}
   #hq-list{display:flex;flex-direction:row;overflow-x:auto;gap:5px;margin-top:0}
   .hq-stop small{font-size:10px}
   #hq-month-vision{margin:10px 0 0}
-  .hq-map-wrap{order:1;flex:1 0 315px}
+  .hq-layout .hq-map-wrap{order:1;flex:1 0 315px}
   .hq-map-hud{top:19px;left:14px}
   .hq-map-hud strong{font-size:10px;letter-spacing:1.5px}
   .hq-overview:not([hidden]){top:10px;right:10px;font-size:11px;padding:8px 11px}

@@ -5,7 +5,7 @@
   const status = $('hq-save');
   const list = $('hq-tasks');
   const picker = $('hq-upload');
-  const routes = {year:'Explore January', month:'Explore weeks', week:'Explore days'};
+  const routes = {year:'Explore months', month:'Explore weeks', week:'Explore days'};
   let active;
 
   function year(index) {
@@ -20,10 +20,7 @@
       calendar:`https://calendar.google.com/calendar/r/year/${year}/1/1`,
       save:persistYearRoadmap,
       refresh:() => selectYearChapter(index),
-      explore() {
-        selectMonthChapter(0);
-        window.LQHierarchy.openWeeks(year, 0);
-      }
+      explore:() => renderRoadmap('months')
     });
   }
 
@@ -36,7 +33,7 @@
       photos:monthGallerySpec(year, index),
       calendar:`https://calendar.google.com/calendar/r/month/${year}/${index + 1}/1`,
       save:() => savePlans(MONTH_STORAGE, savedAnnual),
-      refresh:() => selectMonthChapter(index),
+      refresh:() => selectMonthChapter(index, year),
       explore:() => window.LQHierarchy.openWeeks(year, index)
     });
   }

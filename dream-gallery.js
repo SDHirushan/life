@@ -8,7 +8,7 @@
   const status = $('dream-status');
   const locked = () => document.documentElement.classList.contains('lq-photos-locked');
   const labels = { year: 'Year photos', month: 'Month photos', week: 'Week photos', day: 'Day photos', quest: 'Quest photos' };
-  const routes = { year: 'Explore this year', month: 'Explore weeks', week: 'Explore days' };
+  const routes = { year: 'Explore months', month: 'Explore weeks', week: 'Explore days' };
   let active = null;
   let gallery = [];
   let index = 0;

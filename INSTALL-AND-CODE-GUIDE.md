@@ -3,10 +3,12 @@
 ## Plan your day
 
 - **Today** opens the editor for the current local date, including from the week and day maps. If the current year is missing, Life Quest adds it to the roadmap.
+- Drag, swipe or scroll along the trail. A crown marks a year, a sunrise marks a month, a summit marks a week and a compass marks a day. Completed stops show a check mark.
+- **World view** shows the years on your roadmap. With just one year, it shows the twelve months. Tap a year and choose **Explore months** to zoom out to that year. **Find me** returns to the selected stop.
 - Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and their local photos. The separate Daily Review journal keeps its entries.
 - Tap a map stop and choose **Edit**. Years, months, weeks and days share one editor. Changes save in the browser. Expand **More options** for Google Calendar.
 - Add quests and check them off as you finish. Open **Details** for a description and photos. Earlier extra milestones appear as quests with their original photos.
-- The percentage counts completed quests out of all quests added to the roadmap. Empty calendar periods add nothing to the total. Independently completed years, months, weeks and days appear below it.
+- The percentage counts completed quests out of all quests added to the roadmap. A marker's quest count includes the plans beneath it. Empty calendar periods add nothing to the total. Independently completed years, months, weeks and days appear below it.
 - **Daily Review** opens on today's date from the roadmap or the selected date from a day plan. Write a **Quick review** or expand **Detailed review**. Quick edits keep the other three answers intact.
 
 ## Add and view photos
@@ -22,9 +24,13 @@ Choose **Explore weeks** from a month or **Explore days** from a week. Selecting
 
 Keep the project files together, including `assets/mission-trail.png`. Serve the folder with a static web server or use the existing hosted site. No build step is required. Use the same browser profile and URL to keep access to local data.
 
-Keep the script order in `index.html`. The cloud scripts initialize authentication. `milestone-model.js` normalizes quests and counts completed work. `app.js` supplies the map, local plans and photo storage. `dream-gallery.js` handles the shared viewer and `viewer-layout.js` runs the shared editor. `roadmap-manager.js`, `month-visions.js` and `hierarchy.js` connect the map controls.
+Keep the script order in `index.html`. The cloud scripts initialize authentication. `milestone-model.js` normalizes quests and counts completed work. `trail.js` draws the path and handles navigation at all four levels. It loads before `app.js`, which supplies the roadmap, local plans and photo storage. `dream-gallery.js` handles the shared viewer and `viewer-layout.js` runs the shared editor. `roadmap-manager.js`, `month-visions.js` and `hierarchy.js` connect the map controls.
 
 Planning works locally. Photo controls require a signed-in session. Signing out hides photos and leaves browser copies in place. Use **Save to Cloud** to back up changes.
+
+## Check the app locally
+
+Run `node --test tests/planner.test.cjs` for the planner tests. With Playwright and Chromium installed, run `node --test tests/trail.browser.cjs` to check map navigation and saved progress in a temporary browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
 
 ## Cloud setup for sign-in and backups
 

@@ -50,13 +50,6 @@
   `;
   document.head.appendChild(css);
 
-  document.getElementById('switch-years').textContent = 'My Roadmap';
-  document.getElementById('switch-months').hidden = true;
-  document.getElementById('year-select').hidden = true;
-  document.querySelector('.roadmap-switcher').hidden = true;
-  const mapLabel = document.getElementById('region-tag');
-  if (mapLabel) mapLabel.innerHTML = 'MY ROADMAP<small id="location">YOUR YEARS AND MONTHS</small>';
-
   if (!window.LQRoadmap) {
     addButton.disabled = true;
     if (earlierButton) earlierButton.disabled = true;
@@ -93,6 +86,7 @@
   }
 
   addButton.addEventListener('click', () => open());
+  document.getElementById('start-year').addEventListener('click', () => open());
   earlierButton.addEventListener('click', () => open('earlier'));
   laterButton.addEventListener('click', () => open('later'));
   window.addEventListener('lifequest:roadmap-change', updateEdgeButtons);

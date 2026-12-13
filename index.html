@@ -15,8 +15,8 @@
 
     <title>Life Quest — Sudeep's Journey</title>
 
-    <link rel="stylesheet" href="style.css?v=20261212_2">
-    <link rel="stylesheet" href="hierarchy.css?v=7">
+    <link rel="stylesheet" href="style.css?v=20261213">
+    <link rel="stylesheet" href="hierarchy.css?v=8">
 </head>
 
 <body>
@@ -31,13 +31,6 @@
                 LIFE QUEST
             </span>
         </a>
-
-        <!-- Unified year and month roadmap -->
-        <div class="roadmap-switcher" role="tablist" aria-label="Roadmap">
-            <button id="switch-years" class="switch-btn active" role="tab" aria-selected="true">My Roadmap</button>
-            <button id="switch-months" class="switch-btn" role="tab" aria-selected="false" hidden>Months</button>
-            <select id="year-select" class="year-select" aria-label="Choose roadmap year" style="display:none" hidden></select>
-        </div>
 
         <button id="today" class="today-button" type="button">Today</button>
         <button id="add-year" type="button">+ Add year</button>
@@ -88,51 +81,35 @@
 
         <section class="game" aria-label="Interactive life map">
 
-            <canvas id="map" tabindex="0"
-                    aria-label="Life quest world. Drag or swipe to navigate the map. Choose destinations in the sidebar to explore.">
-            </canvas>
-
-            <!-- Map Top Controls -->
-            <div class="map-top">
-
-                <div class="region" id="region-tag">MY ROADMAP<small id="location">ADD A YEAR TO BEGIN</small></div>
-
-                <div class="map-buttons">
-
-                    <!-- Day/Night Toggle -->
-                    <button id="theme-toggle" type="button">
-                        🌙 Night
-                    </button>
-
-                    <!-- World View -->
-                    <button id="overview">
-                        ⌖ <span>World view</span>
-                    </button>
-
+            <div class="hq-map-wrap">
+                <div id="map" role="group" aria-label="Years and months. Drag or swipe to travel along the trail."></div>
+                <div class="map-top">
+                    <div class="region" id="region-tag">
+                        <strong id="location"></strong>
+                        <span id="maptitle"></span>
+                    </div>
+                    <div class="map-buttons">
+                        <button id="theme-toggle" type="button">🌙 Night</button>
+                        <button id="hq-photo-month" type="button" hidden>Month photos</button>
+                        <button id="overview" type="button" aria-pressed="false" hidden>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                <path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/>
+                            </svg>
+                            <span>World view</span>
+                        </button>
+                    </div>
                 </div>
-
-            </div>
-
-            <!-- Compass -->
-            <div class="north">
-                N
-                <span>✧</span>
-            </div>
-
-            <!-- Map Title -->
-            <div class="map-caption">
-
-                <h2 id="maptitle">
-                    Your roadmap
-                </h2>
-
+                <div id="empty-roadmap" hidden>
+                    <h2>Start your journey</h2>
+                    <button id="start-year" type="button">+ Add your first year</button>
+                </div>
             </div>
 
             <!-- Map Bottom Controls -->
             <div class="map-bottom">
 
-                <span>
-                    Drag / swipe to navigate
+                <span id="map-instructions">
+                    Drag or swipe to navigate
                     <em>·</em>
                     Tap a stop for photos and plans
                 </span>
@@ -142,8 +119,7 @@
                     📔 Daily Review
                 </button>
 
-                <!-- Find Player -->
-                <button id="recenter">
+                <button id="recenter" type="button" title="Return to the selected stop">
                     ◎ Find me
                 </button>
 
@@ -233,6 +209,7 @@
 
         <p>Choose Today to plan your day. Your current year is added if it’s missing.</p>
         <p>Add a year to see all twelve months. Use ⋮ beside a year to edit or delete it.</p>
+        <p>Drag the trail to travel between months. Use World view to see your years and Explore months to see one year in full.</p>
         <p>Tap any stop for photos and plans. Sign in to keep up to 10 photos per stop or quest.</p>
         <p>Use Edit to add quests, notes and photos. Open More options for Google Calendar.</p>
         <p>Progress counts the quests you add. Completed years, months, weeks and days are listed separately.</p>
@@ -365,12 +342,13 @@
     <script src="cloud-config.js"></script>
     <script src="cloud-sync.js?v=5"></script>
     <script src="milestone-model.js?v=2"></script>
-    <script src="app.js?v=20261212_2"></script>
-    <script src="dream-gallery.js?v=2"></script>
-    <script src="roadmap-manager.js?v=6"></script>
-    <script src="month-visions.js?v=4"></script>
-    <script src="hierarchy.js?v=11"></script>
-    <script src="viewer-layout.js?v=4"></script>
+    <script src="trail.js?v=1"></script>
+    <script src="app.js?v=20261213"></script>
+    <script src="dream-gallery.js?v=3"></script>
+    <script src="roadmap-manager.js?v=7"></script>
+    <script src="month-visions.js?v=5"></script>
+    <script src="hierarchy.js?v=12"></script>
+    <script src="viewer-layout.js?v=5"></script>
 </body>
 </html>
 
