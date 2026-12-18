@@ -35,6 +35,7 @@ async function menuAction(page, selector) {
 }
 
 async function createYear(page, year) {
+  await page.click('#add-open');
   await page.click('#add-year');
   await page.fill('#roadmap-year-number', String(year));
   await page.click('#roadmap-year-form [type=submit]');
@@ -90,6 +91,7 @@ test('private plans, reviews, preferences and gallery blobs follow only their ve
   assert.equal(await page.locator('.chapter').count(),0);
   assert.equal(await page.locator('html.night-mode').count(),0);
   assert.equal(await page.textContent('#daily-count'),'0 quests');
+  assert.equal(await page.locator('#today-list li').count(),0);
   await page.click('#hq-canvas .hq-camera');
   await page.waitForSelector('#dream-add-photo:enabled');
   assert.ok(await page.isHidden('#dream-photo'));
@@ -109,6 +111,7 @@ test('private plans, reviews, preferences and gallery blobs follow only their ve
 
   await signIn(page);
   assert.equal(await page.textContent('#daily-name'),'Private quest A');
+  assert.equal(await page.textContent('#today-list .today-quest span'),'Private quest A');
   await menuAction(page, '#review-open');
   assert.equal(await page.inputValue('#review-wins'),'Private review A');
   await page.click('#review-close');
@@ -227,7 +230,11 @@ test('launch previews today without creating plans and the daily checklist survi
     });
     const map = await page.locator('#hq-canvas').boundingBox();
     assert.equal(map.width, width);
-    assert.ok(map.height >= height * .87);
+    const controls = await page.locator('#map-controls').boundingBox();
+    const nav = await page.locator('#shortcuts').boundingBox();
+    assert.ok(Math.abs(map.y - controls.y - controls.height) < 1);
+    assert.ok(Math.abs(map.y + map.height - (width <= 980 ? nav.y : height)) < 1);
+    assert.ok(map.height > height * .6);
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
     assert.ok(await page.isVisible('#hq-canvas .hq-camera'));
   }
@@ -276,6 +283,152 @@ test('launch previews today without creating plans and the daily checklist survi
   await page.click('#today');
   assert.equal(await page.locator('.chapter-row').count(), 1);
   assert.equal(await page.locator('.hq-task').count(), 2);
+});
+
+test('add choices, priority and direct day checks share one saved plan and mission flag', async t => {
+  const page = await openPlanner(t);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.isVisible('#today-add'));
+  await page.tap('#add-open');
+  assert.deepEqual(await page.locator('#add-dialog strong').allTextContents(),['Quest','Mission','Year']);
+  await page.tap('#add-mission');
+  assert.ok(await page.isVisible('#hq-title:focus'));
+  await page.fill('#hq-title','New routine');
+  await page.click('#hq-editor-close');
+  await page.click('#add-open');
+  await page.click('#add-quest');
+  assert.ok(await page.isVisible('#hq-new-task:focus'));
+  for (const [task,level] of [['Walk','low'],['Code','high'],['Read','medium']]) {
+    await page.fill('#hq-new-task',task);
+    await page.selectOption('#hq-new-priority',level);
+    await page.click('#hq-add-task');
+  }
+  await page.click('#hq-editor-close');
+  await page.waitForSelector('#today-list input');
+  assert.deepEqual(await page.locator('#today-list .today-quest span').allTextContents(),['Code','Read','Walk']);
+  assert.equal(await page.textContent('#daily-name'),'Code');
+  await page.tap('#today-list .today-quest span:text-is("Code")');
+  assert.ok(await page.isHidden('#hq-editor-dialog'));
+  assert.equal(await page.textContent('#daily-name'),'Read');
+  assert.equal(await page.textContent('#daily-count'),'1/3');
+  assert.equal(await page.textContent('#today-count'),'2 left');
+  assert.equal(await page.textContent('#percent'),'33%');
+  assert.match(await page.textContent('#hq-progress-label'),/1 of 3/);
+  assert.ok(await page.isHidden('.hq-flag'));
+  await reloadPlanner(page);
+  const first = page.locator('#today-list input').first();
+  assert.ok(await first.isChecked());
+  await first.press('Space');
+  assert.equal(await page.textContent('#daily-count'),'0/3');
+  await page.tap('#today-add');
+  assert.ok(await page.isVisible('#hq-new-task:focus'));
+  assert.equal(await page.inputValue('#hq-title'),'New routine');
+  assert.ok(!await page.isChecked('[aria-label="Complete Code"]'));
+  await page.selectOption('[aria-label="Priority for Walk"]','high');
+  await page.click('#hq-done');
+  await page.click('#hq-editor-close');
+  await page.waitForSelector('#hq-canvas .hq-flag');
+  assert.equal(await page.textContent('#daily-name'),'Walk');
+  assert.ok(await page.locator('#hq-canvas .hq-traveler').evaluate(img => img.naturalWidth > 0));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(() => !document.querySelector('#hq-canvas .hq-traveler').currentSrc.includes('#motion'));
+  await reloadPlanner(page);
+  assert.equal(await page.textContent('#daily-count'),'✓ 0/3');
+  assert.equal(await page.locator('#today-list small').first().textContent(),'high');
+  for (const [width,height] of [[320,568],[390,844],[844,390],[1366,768]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(() => {
+      const rect = s => document.querySelector(s).getBoundingClientRect();
+      const card = rect('#today-card'), dial = rect('#hq-canvas .hq-marker');
+      const traveler = rect('#hq-canvas .hq-traveler');
+      return card.bottom <= innerHeight && (card.top > dial.bottom || card.right < dial.left) &&
+        traveler.top >= rect('#hq-canvas').top && traveler.height > 0 && document.body.scrollWidth === innerWidth;
+    });
+  }
+});
+
+async function jump(page,key) {
+  await page.click('#jump-open');
+  await page.fill('#jump-date',key);
+  await page.click('#jump-form .primary');
+}
+
+test('map switch, calendar, shortcuts and new year weeks keep the selected day', async t => {
+  const page = await openPlanner(t);
+  await page.setViewportSize({width:390,height:844});
+  await jump(page,'2028-02-29');
+  assert.equal(await page.textContent('#period-date'),'29 Feb 2028');
+  for (const [view,kind,count] of [['year','month',12],['month','week',5],['week','day',7],['day','day',1]]) {
+    await page.tap('[data-view=' + view + ']');
+    assert.equal(await page.locator('.hq-marker[data-kind=' + kind + ']:visible').count(),count);
+    assert.equal(await page.getAttribute('[data-view=' + view + ']','aria-pressed'),'true');
+    assert.equal(await page.isVisible('#today-card'),view === 'day');
+  }
+  assert.equal(await page.textContent('#period-date'),'29 Feb 2028');
+  await page.tap('#period-next');
+  assert.equal(await page.textContent('#period-date'),'1 Mar 2028');
+  await page.tap('#nav-review');
+  assert.equal(await page.inputValue('#review-date'),'2028-03-01');
+  await page.click('#review-close');
+  await page.tap('#nav-theme');
+  await page.click('#map-theme .close');
+  await page.tap('#nav-account');
+  assert.equal(await page.textContent('#lqc-user'),users[0].email);
+  await page.click('#lqc-close');
+  await jump(page,'1900-01-01');
+  assert.ok(await page.isDisabled('#period-prev'));
+  await jump(page,'2200-12-31');
+  assert.ok(await page.isDisabled('#period-next'));
+  await jump(page,'2026-12-31');
+  await page.tap('[data-view=week]');
+  assert.equal(await page.locator('#hq-canvas .hq-marker').count(),7);
+  assert.ok(!page.fixture.requests.some(r => r.endpoint.startsWith('/rest/') && r.method !== 'GET'));
+  await page.tap('#hq-canvas [aria-label*="01 Jan"]');
+  assert.equal(await page.textContent('#hq-heading'),'1 January 2027');
+  assert.deepEqual(await page.locator('.chapter small').allTextContents(),['2027']);
+  await page.fill('#hq-new-task','Start a journal');
+  await page.click('#hq-add-task');
+  await page.click('#hq-editor-close');
+  await page.tap('[data-view=day]');
+  assert.equal(await page.textContent('#period-date'),'1 Jan 2027');
+  await page.check('#today-list input');
+  assert.equal(await page.textContent('#daily-count'),'0 quests');
+  await page.tap('#nav-home');
+  assert.equal(await page.textContent('#period-date'),'15 Jan 2026');
+  assert.equal(await page.locator('#today-list li').count(),0);
+  await reloadPlanner(page);
+  await jump(page,'2027-01-01');
+  assert.ok(await page.isChecked('#today-list input'));
+});
+
+test('a private day counter tracks the local date independently of the map', async t => {
+  const page = await openPlanner(t);
+  await page.click('#counter-open');
+  await page.fill('#counter-date','2026-01-16');
+  await page.fill('#counter-label','Launch');
+  await page.click('#counter-form .primary');
+  await reloadPlanner(page);
+  assert.equal(await page.textContent('#counter-days'),'1 day left');
+  assert.equal(await page.textContent('#counter-name'),'Launch');
+  await jump(page,'2026-01-20');
+  assert.equal(await page.textContent('#counter-days'),'1 day left');
+  for (const [date,text] of [['16','Today · 0 days'],['18','2 days since']]) {
+    await page.clock.setFixedTime(new Date('2026-01-' + date + 'T00:05:00+05:30'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await page.textContent('#counter-days'),text);
+    assert.equal(await page.textContent('#period-date'),'20 Jan 2026');
+  }
+  assert.equal(await page.locator('.chapter').count(),0);
+  await signOut(page);
+  await signIn(page,users[1]);
+  assert.equal(await page.textContent('#counter-days'),'Day counter');
+  await signOut(page);
+  await signIn(page);
+  assert.equal(await page.textContent('#counter-name'),'Launch');
+  await page.click('#counter-open');
+  await page.click('#counter-clear');
+  await reloadPlanner(page);
+  assert.equal(await page.textContent('#counter-days'),'Day counter');
 });
 
 test('legacy years import without taking focus and the home map follows local midnight', async t => {

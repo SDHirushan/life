@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="motion" viewBox="0 -5 240 240" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <title>Viking traveler with a bearded axe and a northern star shield</title>
+  <defs>
+    <linearGradient id="iron" x2=".7" y2="1">
+      <stop stop-color="#fbfffa"/><stop offset=".19" stop-color="#90adc0"/>
+      <stop offset=".4" stop-color="#4f697c"/><stop offset=".75" stop-color="#233446"/>
+      <stop offset="1" stop-color="#0c1528"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".83" y2=".5">
+      <stop stop-color="#fff0cd"/><stop offset=".27" stop-color="#d5eeff"/>
+      <stop offset=".54" stop-color="#7793a8"/><stop offset=".8" stop-color="#384d65"/>
+      <stop offset="1" stop-color="#a0b6c4"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".75" y2="1">
+      <stop stop-color="#ffffcf"/><stop offset=".28" stop-color="#ffc558"/>
+      <stop offset=".6" stop-color="#9e4013"/><stop offset=".89" stop-color="#e59232"/>
+      <stop offset="1" stop-color="#fff1a3"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2=".85" y2=".5">
+      <stop stop-color="#ffcf7c"/><stop offset=".36" stop-color="#fff8d6"/>
+      <stop offset=".73" stop-color="#e0a75d"/><stop offset="1" stop-color="#794328"/>
+    </linearGradient>
+    <linearGradient id="hide" x2=".28" y2="1">
+      <stop stop-color="#bc6740"/><stop offset=".45" stop-color="#663326"/>
+      <stop offset="1" stop-color="#271827"/>
+    </linearGradient>
+    <linearGradient id="pelt" x2=".22" y2="1">
+      <stop stop-color="#ffffdb"/><stop offset=".28" stop-color="#cbbda2"/>
+      <stop offset=".6" stop-color="#66676c"/><stop offset="1" stop-color="#262137"/>
+    </linearGradient>
+    <linearGradient id="hair" x2=".65" y2="1">
+      <stop stop-color="#ff8a28"/><stop offset=".34" stop-color="#c54013"/>
+      <stop offset=".76" stop-color="#792119"/><stop offset="1" stop-color="#2b1320"/>
+    </linearGradient>
+    <linearGradient id="cape" x2=".9" y2=".4">
+      <stop stop-color="#34132a"/><stop offset=".6" stop-color="#891127"/>
+      <stop offset="1" stop-color="#ee3a24"/>
+    </linearGradient>
+    <radialGradient id="wood" cx=".25" cy=".16" r=".86">
+      <stop stop-color="#2c8790"/><stop offset=".65" stop-color="#10505b"/>
+      <stop offset="1" stop-color="#0a1d35"/>
+    </radialGradient>
+    <radialGradient id="boss" cx=".32" cy=".22" r=".75">
+      <stop stop-color="#fff8ce"/><stop offset=".17" stop-color="#ffeb8f"/>
+      <stop offset=".4" stop-color="#da8024"/><stop offset=".85" stop-color="#66231d"/>
+      <stop offset="1" stop-color="#bb652f"/>
+    </radialGradient>
+    <g id="horn">
+      <path d="M88 28C69 29 61 15 57 4C51 21 58 42 84 49Z" fill="url(#ivory)" stroke="#201423" stroke-width="3"/>
+      <path d="M57 5Q59 31 81 34L88 28Q66 27 57 5" fill="#ffffdb"/>
+      <path d="M56 16Q60 35 78 40L80 47Q60 43 56 16" fill="#94502e"/>
+      <path d="M69 22Q62 26 63 34M74 26Q68 33 71 40" stroke="#814221" stroke-width="1.6"/>
+      <path d="M82 24Q71 36 76 47L87 51L92 26Z" fill="url(#brass)" stroke="#401b1d" stroke-width="2"/>
+      <path d="M82 25L78 32L88 28L78 41L86 38L81 48" stroke="#86512c" stroke-width="2"/>
+    </g>
+    <g id="boot">
+      <path d="M79 151L110 157L97 213L104 224L102 232L56 232Q53 223 60 218L71 212L66 182Z" fill="url(#hide)" stroke="#100f1c" stroke-width="4"/>
+      <path d="M66 184L76 175L103 190L100 204L69 208Z" fill="url(#iron)" stroke="#180f16" stroke-width="2"/>
+      <path d="M67 192L100 198M68 201L99 207" stroke="#cf7f3a" stroke-width="4"/>
+      <path d="M65 169L82 161L105 174L99 187L79 191L64 184Z" fill="url(#iron)" stroke="#15121d" stroke-width="3"/>
+      <path d="M66 169L83 166L103 175L81 174L76 187L66 181Z" fill="url(#edge)"/>
+      <path d="M70 183L80 189L100 185" stroke="#d28234" stroke-width="2"/>
+      <path d="M67 207L79 210L77 206L87 210L102 205L99 216L89 219L86 214L83 218L64 215Z" fill="url(#pelt)" stroke="#26171e" stroke-width="2"/>
+      <path d="M57 226Q62 216 76 217L86 222L85 227Z" fill="url(#iron)"/>
+      <path d="M58 225Q62 218 73 218" stroke="#ffe1a1" stroke-width="2"/>
+      <path d="M58 230L100 230" stroke="#0d1020" stroke-width="4"/>
+    </g>
+    <g id="fur">
+      <path d="M112 66L93 58L94 65L76 60L80 65L58 70L64 72L45 85L53 84L45 98L53 96L51 108L60 103L67 109L70 101L74 113L79 104L89 114L91 104L97 108L105 101Z" fill="url(#pelt)" stroke="#151422" stroke-width="3"/>
+      <path d="M50 82L64 72L78 68L76 65L88 69L74 71L60 81L64 76Z" fill="#fffadd"/>
+      <path d="M54 88L68 79L61 91L74 84L72 97L86 85L87 100L98 101L83 97L81 103L75 97L72 106L67 94L60 99L61 93Z" fill="#413e4a"/>
+      <path d="M61 85L78 74L72 81M79 92L81 78L85 86L92 78" stroke="#e2ceb1" stroke-width="2.5"/>
+    </g>
+    <g id="rivet">
+      <circle cx="0" cy="-40" r="2.7" fill="#281a23"/>
+      <circle cx="-.3" cy="-40.6" r="2.1" fill="url(#brass)"/>
+    </g>
+    <g id="ray">
+      <path d="M0 -35L8 -10L0 -2L-8 -10Z" fill="#cf782e" stroke="#2a2324" stroke-width="1.6"/>
+      <path d="M0 -35V-9L-8 -10Z" fill="#ffe690"/>
+    </g>
+    <g id="eye">
+      <path d="M96 55L113 59Q103 67 96 55Z" fill="#36d5ff"/>
+      <path d="M97 55L111 59L103 60Z" fill="#e5fffd"/>
+    </g>
+  </defs>
+  <style>
+    /* The host picture requests #motion only when motion is permitted. */
+    #motion:target #body {transform-origin:120px 147px; animation:breathe 3.4s ease-in-out infinite}
+    #motion:target #mantle {transform-origin:148px 99px; animation:wind 2.9s ease-in-out infinite}
+    #motion:target #beard {transform-origin:120px 64px; animation:wind 3.4s ease-in-out infinite reverse}
+    #motion:target #axe {transform-origin:51px 130px; animation:lift 3.4s ease-in-out infinite}
+    #motion:target #shield {transform-origin:181px 141px; animation:guard 3.4s ease-in-out infinite}
+    #motion:target #eyes {transform-origin:120px 58px; animation:blink 5.7s linear infinite}
+    @keyframes breathe {50% {transform:translateY(-4px) rotate(-1deg)}}
+    @keyframes lift {50% {transform:rotate(4deg)}}
+    @keyframes wind {50% {transform:skewX(5deg) rotate(-3deg)}}
+    @keyframes guard {50% {transform:translate(-2px,2px) rotate(-5deg)}}
+    @keyframes blink {0%,45%,49%,100% {transform:scaleY(1)} 47% {transform:scaleY(.06)}}
+  </style>
+  <!-- Cloak and planted boots -->
+  <g id="mantle">
+    <path d="M88 74L71 155L52 203L88 191L125 201L135 196L182 204L176 195Q201 206 225 197L207 181L231 186Q205 168 200 126L166 74Z" fill="url(#cape)" stroke="#190e1d" stroke-width="3"/>
+    <path d="M153 173Q182 199 222 197L204 190L209 190L169 166L151 143ZM98 144L56 199L71 190L87 171Z" fill="#3e101f"/>
+    <path d="M225 197Q209 197 185 185L196 194L170 185" stroke="#fc792e" stroke-width="3"/>
+  </g>
+  <use href="#boot"/><use href="#boot" transform="translate(242 -1) scale(-1 1)"/>
+  <!-- Armored skirt and crimson sash -->
+  <path d="M84 135L153 134L169 165L138 179L119 173L110 181L76 165Z" fill="url(#iron)" stroke="#1b1320" stroke-width="3"/>
+  <path d="M85 138L76 155L95 166L103 144M144 140L155 162L138 170L130 144M93 168L103 143L124 145L117 179Z" fill="url(#hide)" stroke="#160e1d" stroke-width="2"/>
+  <path d="M79 153L95 162M97 165L116 174M137 165L150 159" stroke="#e99138" stroke-width="2"/>
+  <path d="M114 143L109 180L125 194L135 177L130 143Z" fill="url(#cape)" stroke="#26131f" stroke-width="3"/>
+  <path d="M121 148L116 169L123 181L128 167L119 157M111 177L125 190L133 176" stroke="#f6ac41" stroke-width="2"/>
+  <g id="body">
+    <!-- Torso, shoulder fur, and crossed belts -->
+    <path d="M56 91L102 62L156 69L188 90L201 141L168 145L155 119L149 147L85 147L77 114L63 142L44 128Z" fill="url(#iron)" stroke="#100f19" stroke-width="4"/>
+    <path d="M75 89L107 113L157 89L151 125L108 138L84 124Z" fill="#233046"/>
+    <path d="M81 94L105 128L150 96L154 107L110 139L100 139L77 107Z" fill="url(#edge)"/>
+    <path d="M83 100L153 137L151 146L79 109ZM89 131L149 94L156 105L100 138Z" fill="url(#hide)" stroke="#1e1322" stroke-width="2"/>
+    <use href="#fur"/><use href="#fur" transform="translate(240) scale(-1 1)"/>
+    <circle cx="87" cy="101" r="10" fill="url(#brass)" stroke="#351921" stroke-width="2"/>
+    <circle cx="87" cy="101" r="6.5" fill="url(#boss)" stroke="#653119" stroke-width="2"/>
+    <path d="M50 104L66 112L58 125L41 120Z" fill="url(#hide)" stroke="#1b101e" stroke-width="3"/>
+    <path d="M43 109L63 116M42 116L59 122" stroke="url(#brass)" stroke-width="3"/>
+    <!-- Wood haft and engraved axe head -->
+    <g id="axe">
+      <path d="M27 39L56 180" stroke="#120f18" stroke-width="13"/>
+      <path d="M27 39L56 180" stroke="#9d4826" stroke-width="9"/>
+      <path d="M25 39L54 180" stroke="#ee9c50" stroke-width="2"/>
+      <path d="M39 99L45 92M40 106L46 99M41 113L48 106M43 120L49 113M50 157L56 150M52 164L58 157M53 171L59 164" stroke="#281220" stroke-width="4"/>
+      <path d="M48 174L62 171L64 181L57 187L50 183ZM19 35L31 31L35 46L23 48Z" fill="url(#brass)" stroke="#291722" stroke-width="2.5"/>
+      <path d="M10 32Q19 46 30 44L48 39L52 57L34 62Q25 65 34 86L39 95Q12 92 6 69Q1 55 10 32Z" fill="url(#iron)" stroke="#110e1c" stroke-width="3"/>
+      <path d="M10 32Q12 76 39 95Q-6 87 10 32Z" fill="url(#edge)" stroke="#d2edff" stroke-width="1.5"/>
+      <path d="M10 33Q12 48 24 51L47 45L48 39L30 44Q17 47 10 33Z" fill="#d1efff"/>
+      <path d="M24 46L30 65L39 61L36 42Z" fill="url(#brass)" stroke="#381d1b" stroke-width="2"/>
+      <path d="M22 51L17 56L24 60L20 66L27 72M45 48L42 52L47 55" stroke="#ffca61" stroke-width="2"/>
+      <path d="M8 44L7 60L12 74" stroke="white" stroke-width="2.2"/>
+    </g>
+    <!-- Leather glove -->
+    <path d="M34 125L42 120L53 120L61 129L61 139L55 148L42 150L33 143L31 132Z" fill="url(#hide)" stroke="#1d1220" stroke-width="3"/>
+    <path d="M33 130L47 127M34 137L48 134M37 143L50 141" stroke="#231424" stroke-width="3"/>
+    <path d="M34 126L44 123M34 133L46 131M36 140L45 138" stroke="#db8550" stroke-width="2"/>
+    <path d="M59 134L52 129L43 133Q38 129 42 124L51 119L59 121L64 129L62 137" fill="url(#hide)" stroke="#28121d" stroke-width="2"/>
+    <!-- Beard, braids, and mustache -->
+    <path d="M88 50L152 50L149 81L114 102L90 76Z" fill="#150f1d"/>
+    <g id="beard">
+      <path d="M91 61L103 69L119 65L138 69L149 60L153 88L148 84L143 97L140 92L136 108L132 104L121 124L110 111L107 115L99 93L95 100L91 86L86 89Z" fill="url(#hair)" stroke="#1f1221" stroke-width="3"/>
+      <path d="M99 77L97 92L92 76L101 81L109 104L106 92L116 108L113 88L126 76L118 89L122 110L132 92L127 110L119 120L104 100Z" fill="#f97821"/>
+      <path d="M130 81L127 98L141 77L138 96L132 105L133 99L124 116Z" fill="#521420"/>
+      <path d="M98 80L110 75L128 74L140 77L127 87L112 87Z" fill="#36111b"/>
+      <path d="M110 80L116 77H125L131 81L120 79Z" fill="#fff1c7"/>
+      <path d="M119 71Q103 61 99 75L84 83L101 84L119 75L136 84L151 80L141 75Q135 65 119 71Z" fill="url(#hair)" stroke="#541d1c" stroke-width="2"/>
+      <path d="M93 81L107 72L114 73M125 73L131 72L142 78" stroke="#ffb035" stroke-width="2.5"/>
+      <path d="M108 109L127 107L126 114L113 116Z" fill="url(#brass)" stroke="#431923" stroke-width="2"/>
+    </g>
+    <!-- Horned iron helm with gold nasal and brow -->
+    <path d="M91 44L101 62L116 64L120 55L126 64L141 62L148 44L144 68L131 72L107 72L96 69Z" fill="#bc5a30"/>
+    <path d="M96 59L110 64L106 69L98 65M141 60L129 64L132 69L138 66" fill="#ffb271"/>
+    <g id="eyes"><use href="#eye"/><use href="#eye" transform="translate(238) scale(-1 1)"/></g>
+    <use href="#horn"/><use href="#horn" transform="translate(240) scale(-1 1)"/>
+    <path d="M83 48Q85 15 119 12Q155 14 157 48L150 75L142 82L138 63L144 52L125 56L120 66L113 56L93 52L101 67L94 80L85 71Z" fill="url(#iron)" stroke="#191321" stroke-width="3.5"/>
+    <path d="M90 40Q94 22 114 17L111 42L94 44L102 28Z" fill="url(#edge)"/>
+    <path d="M128 17L142 31L146 42L129 44Z" fill="#26374d"/>
+    <path d="M87 48L89 68L95 74L94 60L91 52ZM147 54L141 64L145 76L149 60Z" fill="#849eb3"/>
+    <path d="M84 41Q102 41 119 49Q136 41 155 41L156 51L141 51L120 60L96 51L84 51Z" fill="url(#brass)" stroke="#29141a" stroke-width="2.5"/>
+    <path d="M85 43Q104 44 116 51M125 51L139 46L154 43" stroke="#fff6bc" stroke-width="2"/>
+    <path d="M114 12L119 9L125 12L128 49L124 57L126 66L119 71L112 66L114 57L110 49Z" fill="url(#brass)" stroke="#392322" stroke-width="2"/>
+    <path d="M119 12V67L114 64L116 56L113 49L116 15Z" fill="#ffe99d"/>
+    <path d="M119 16L124 29L119 40L114 29Z" fill="#3e2c2a"/>
+    <path d="M119 22L121 29L119 35L117 29Z" fill="#c6fff3"/>
+    <circle cx="93" cy="46" r="2.6" fill="url(#boss)"/><circle cx="145" cy="46" r="2.6" fill="url(#boss)"/>
+    <!-- Shield with a raised star and bronze boss -->
+    <g id="shield">
+      <g transform="translate(183 141) rotate(13)">
+        <circle r="46" fill="url(#edge)" stroke="#130f21" stroke-width="4"/>
+        <circle r="44" stroke="#fae0ab" stroke-width="1.5"/>
+        <circle r="36" stroke="#161629" stroke-width="4" fill="url(#wood)"/>
+        <path d="M-24 -24V24M-12 -32V32M0 -35V35M12 -32V32M24 -24V24" stroke="#102231" stroke-width="2"/>
+        <path d="M-21 -24V24M-9 -32V32M15 -31V31M27 -21V21" stroke="#91e3c7" opacity=".35"/>
+        <circle r="33" stroke="#e9a04f" stroke-width="1.6"/>
+        <circle r="23" stroke="#ffd982" stroke-width="2.8"/>
+        <use href="#rivet"/><use href="#rivet" transform="rotate(45)"/><use href="#rivet" transform="rotate(90)"/>
+        <use href="#rivet" transform="rotate(135)"/><use href="#rivet" transform="rotate(180)"/>
+        <use href="#rivet" transform="rotate(225)"/><use href="#rivet" transform="rotate(270)"/><use href="#rivet" transform="rotate(315)"/>
+        <path d="M-21 -21L0 -10L21 -21L10 0L21 21L0 10L-21 21L-10 0Z" fill="url(#brass)" stroke="#282030" stroke-width="2"/>
+        <use href="#ray"/><use href="#ray" transform="rotate(90)"/><use href="#ray" transform="rotate(180)"/><use href="#ray" transform="rotate(270)"/>
+        <circle r="14" stroke="#311627" stroke-width="2.5" fill="url(#brass)"/>
+        <circle r="10" stroke="#492019" stroke-width="2" fill="url(#boss)"/>
+        <path d="M-40 -18Q-35 -32 -19 -40" stroke="#fffddd" stroke-width="3"/>
+      </g>
+    </g>
+  </g>
+  <!-- Belt fixes the torso to the legs -->
+  <path d="M83 129L112 133L138 130L141 147L114 153L83 147Z" fill="url(#hide)" stroke="#1a101e" stroke-width="3"/>
+  <path d="M86 132L113 136L137 133M86 144L114 149L138 144" stroke="#ec9b46" stroke-width="2"/>
+  <path d="M103 130L126 130L130 143L123 154H103L98 141Z" fill="url(#brass)" stroke="#311423" stroke-width="2"/>
+  <path d="M114 132L124 141L114 151L104 141Z" fill="url(#wood)" stroke="#57271d" stroke-width="2"/>
+  <path d="M110 141L114 136L118 141L114 146Z" fill="#fadc77"/>
+</svg>

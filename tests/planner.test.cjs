@@ -30,9 +30,23 @@ test('normalizing old tasks and milestones preserves photo IDs across saves', ()
   assert.equal(new Set(reloaded.tasks.map(task => task.id)).size, 3);
   assert.deepEqual(reloaded.tasks[2], {
     id:'old-goal', text:'Play guitar', description:'Two songs',
-    done:true, hasImage:true
+    done:true, hasImage:true, priority:'medium'
   });
   assert.deepEqual(progress([reloaded]), {done:2, total:3, achieved:0});
+});
+
+test('quest priorities default to medium and sort stably without reordering saved tasks', () => {
+  const {byPriority} = window.LQMilestoneModel;
+  const day = preparePlan({tasks:[
+    {text:'Later', priority:'low'}, 'Read', {text:'Due', priority:'high'},
+    {text:'Write', priority:'unknown'}, {text:'Call', priority:'high'}
+  ]});
+  const reloaded = preparePlan(JSON.parse(JSON.stringify(day)));
+  assert.deepEqual(reloaded, day);
+  assert.deepEqual(byPriority(reloaded.tasks).map(task => task.text),
+    ['Due', 'Call', 'Read', 'Write', 'Later']);
+  assert.deepEqual(reloaded.tasks.map(task => task.priority),
+    ['low', 'medium', 'high', 'medium', 'high']);
 });
 
 test('completing a period never counts a quest twice', () => {

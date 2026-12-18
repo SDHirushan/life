@@ -38,9 +38,12 @@
 
   const field = id => dialog.querySelector(`#${id}`);
   addButton.addEventListener('click', () => {
+    document.getElementById('add-dialog').close();
     field('roadmap-year-form').reset();
     dialog.querySelector('details').open = false;
-    field('roadmap-year-number').value = window.LQRoadmap.nextYear;
+    const selected = window.LQNavigation.date.getFullYear();
+    field('roadmap-year-number').value = chapters.some(c => Number(c.year) === selected)
+      ? window.LQRoadmap.nextYear : selected;
     field('roadmap-year-error').textContent = '';
     dialog.showModal();
     field('roadmap-year-number').focus();

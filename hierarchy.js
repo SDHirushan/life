@@ -17,7 +17,8 @@
   const dateCaption = d => `${pad(d.getDate())} ${MONTHS[d.getMonth()].slice(0,3)}`;
   const calendarLink = (d, view='day') => `https://calendar.google.com/calendar/u/0/r/${view}/${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
   const trail = window.LQTrail.create(by('hq-canvas'), by('hq-overview'));
-  let todayOnly = false;
+  let singleDay = false;
+  const navigation = window.LQNavigation;
   let level='weeks', yr=new Date().getFullYear(), mo=0, week=null, nodes=[], selected=0;
 
   function getWeeks(year,month) {
@@ -32,33 +33,36 @@
     }
     return a;
   }
-  function getDays(w) {
+  function getDays(w, wholeWeek = false) {
     let days=[];
     for(let n=0;n<7;n++) {
       const d=addDays(w.start,n);
-      if(inMonth(d,yr,mo)) days.push({id:`day:${dateKey(d)}`,number:d.getDate(),label:WD[d.getDay()],subtitle:`${dateCaption(d)} · ${WD_SHORT[d.getDay()]}`,date:d,calendar:calendarLink(d)});
+      if(inMonth(d,yr,mo) || (wholeWeek && d.getFullYear() >= 1900 && d.getFullYear() <= 2200)) {
+        days.push({id:`day:${dateKey(d)}`,number:d.getDate(),label:WD[d.getDay()],subtitle:`${dateCaption(d)} · ${WD_SHORT[d.getDay()]}`,date:d,calendar:calendarLink(d)});
+      }
     }
     return days;
   }
-  function openWeeks(year,month,weekNumber) {
+  function openWeeks(year,month,weekNumber,anchor = navigation.date) {
     year=Number(year);month=Number(month);
     if(!Number.isInteger(year)||year<1900||year>2200||!Number.isInteger(month)||month<0||month>11)return;
     yr=year;mo=month;week=null;level='weeks';nodes=getWeeks(yr,mo);
-    const now=new Date(), today=localDate(now.getFullYear(),now.getMonth(),now.getDate());
-    const idx=nodes.findIndex(w=>weekNumber ? w.number===weekNumber : today>=w.visibleStart && today<=w.visibleEnd);
+    const idx=nodes.findIndex(w=>weekNumber ? w.number===weekNumber : anchor>=w.visibleStart && anchor<=w.visibleEnd);
     selected=Math.max(0,idx);
+    navigation.sync('month', anchor >= nodes[selected].visibleStart && anchor <= nodes[selected].visibleEnd ?
+      anchor : nodes[selected].visibleStart);
     showTrail();
   }
-  function openDays(year,month,weekNumber,onlyToday = false) {
+  function openDays(year,month,weekNumber,onlyOne = false,anchor = navigation.date,wholeWeek = false) {
     yr=Number(year);mo=Number(month); const found=getWeeks(yr,mo).find(w=>w.number===Number(weekNumber));
     if(!found)return;
-    week=found;level='days';nodes=getDays(week);
-    const today=dateKey(new Date());const idx=nodes.findIndex(d=>dateKey(d.date)===today);
+    week=found;level='days';nodes=getDays(week, wholeWeek);
+    const idx=nodes.findIndex(d=>dateKey(d.date)===dateKey(anchor));
     selected=Math.max(0,idx);
-    showTrail(onlyToday);
+    showTrail(onlyOne);
   }
-  function showTrail(onlyToday = false) {
-    todayOnly = onlyToday;
+  function showTrail(onlyOne = false) {
+    singleDay = onlyOne;
     showCalendar(true);
     selectedYearIdx = chapters.findIndex(chapter => Number(chapter.year) === yr);
     selectedMonthIdx = mo;
@@ -69,13 +73,15 @@
     renderMarkers();
   }
 
-  function focusToday() {
-    const now = new Date();
-    const year = now.getFullYear(), month = now.getMonth();
-    const today = localDate(year, month, now.getDate());
-    const row = getWeeks(year, month).find(w => today >= w.visibleStart && today <= w.visibleEnd);
-    openDays(year, month, row.number, true);
+  function jumpToDate(key, view = 'day') {
+    const date = navigation.parse(key);
+    if (!date) return;
+    const year = date.getFullYear(), month = date.getMonth();
+    if (view === 'month') return openWeeks(year, month, null, date);
+    const row = getWeeks(year, month).find(w => date >= w.visibleStart && date <= w.visibleEnd);
+    openDays(year, month, row.number, view === 'day', date, true);
   }
+  function focusToday() { jumpToDate(dateKey()); }
 
   // The landing map is a preview. Merely loading it never creates a year.
   function ensureYear(year) {
@@ -86,12 +92,18 @@
     breadcrumbs();
     return true;
   }
-  function openToday() {
-    focusToday();
+  function editCurrent(kind) {
     editStop();
+    if (kind === 'quest') by('hq-new-task').focus();
+    if (kind === 'mission') by('hq-title').focus();
   }
-  window.LQHierarchy = {openWeeks, openDays, openToday, focusToday, center:trail.center};
-  by('today').onclick = openToday;
+  function openToday(kind) {
+    focusToday();
+    editCurrent(kind);
+  }
+  window.LQHierarchy = {openWeeks, openDays, openToday, focusToday, jumpToDate, editCurrent,
+    refreshSidebar:renderSidebar, center:trail.center};
+  by('today').onclick = () => openToday();
 
   function nodeHeading(n) {return hierarchyState[n.id]?.title?.trim() || n.label;}
   function completed(n) {return Boolean(hierarchyState[n.id]?.done);}
@@ -107,7 +119,7 @@
   function stopPlan(node) {
     const isWeek = level === 'weeks';
     const record = hierarchyState[node.id] || {title:'',description:'',notes:'',done:false,tasks:[]};
-    const year = yr, month = mo;
+    const year = isWeek ? yr : node.date.getFullYear(), month = isWeek ? mo : node.date.getMonth();
     return {
       level: isWeek ? 'week' : 'day',
       period: isWeek ? `${node.subtitle} ${year}` : `${node.number} ${MONTHS[month]} ${year}`,
@@ -131,8 +143,8 @@
     };
   }
   function editStop(i = selected) {
-    const created = ensureYear(yr);
     if (i !== selected) chooseStop(i);
+    const created = ensureYear(yr);
     window.LQEditor.open(stopPlan(nodes[selected]));
     if (created) by('hq-save').textContent = `Added ${yr} to your roadmap`;
   }
@@ -152,10 +164,11 @@
       link(`${yr} months`, () => selectMonthChapter(mo, yr, 'months'));
     }
     if (level === 'days') link(`${MONTHS[mo]} weeks`, () => openWeeks(yr, mo, week.number));
-    if (todayOnly && nodes.length > 1) link('This week', () => openDays(yr, mo, week.number));
-    by('recenter').hidden = todayOnly;
+    if (singleDay) link(dateKey(nodes[selected].date) === dateKey() ? 'This week' : 'View week',
+      () => jumpToDate(dateKey(nodes[selected].date),'week'));
+    by('recenter').hidden = singleDay;
     by('hq-side-title').textContent = level === 'weeks' ?
-      `${MONTHS[mo]} ${yr} · Weeks` : `${week.subtitle} ${yr} · Days`;
+      `${MONTHS[mo]} ${yr} · Weeks` : `${dateCaption(nodes[0].date)} – ${dateCaption(nodes.at(-1).date)} ${yr} · Days`;
   }
 
   function renderSidebar(){
@@ -190,11 +203,20 @@
     by('hq-progress-label').textContent = parts.join(' · ') || 'No quests yet';
   }
   function chooseStop(i) {
-    if (todayOnly && selected !== i) {
-      todayOnly = false;
-      breadcrumbs();
-    }
+    if (singleDay && selected !== i) singleDay = false;
     selected = i;
+    if (level === 'days') {
+      // The week map may span two months or years. Keep each day in its
+      // own calendar month and keep weekly plan records month-specific.
+      const date = nodes[i].date;
+      yr = date.getFullYear();
+      mo = date.getMonth();
+      week = getWeeks(yr, mo).find(w => date >= w.visibleStart && date <= w.visibleEnd);
+      selectedYearIdx = chapters.findIndex(c => Number(c.year) === yr);
+      selectedMonthIdx = mo;
+      renderNav();
+    }
+    breadcrumbs();
     renderSidebar();
     renderMarkers();
   }
@@ -212,18 +234,25 @@
   function renderMarkers() {
     const today = dateKey(new Date());
     const isDay = level === 'days';
-    by('hq-canvas').classList.toggle('is-today', todayOnly);
+    const current = nodes[selected];
+    if (isDay) navigation.sync(singleDay ? 'day' : 'week', current.date);
+    else if (navigation.date < current.visibleStart || navigation.date > current.visibleEnd) {
+      navigation.sync('month',current.visibleStart);
+    }
+    by('hq-canvas').classList.toggle('is-today', singleDay);
+    by('today-card').hidden = !singleDay;
+    if (singleDay) window.LQToday.render(dateKey(current.date));
     const stops = nodes.map((node, i) => ({
       kind: isDay ? 'day' : 'week',
       title: nodeHeading(node),
       date: isDay ? dateCaption(node.date) : node.subtitle,
       highlight: isDay && dateKey(node.date) === today ? 'Today' : '',
-      counts: todayOnly ? null : nodeProgress(node),
+      counts: singleDay ? null : nodeProgress(node),
       done: completed(node),
       open: () => editStop(i),
       openPhotos: () => openStopDream(i)
     }));
-    if (todayOnly) trail.show([stops[selected]], 0);
+    if (singleDay) trail.show([stops[selected]], 0);
     else trail.show(stops, selected);
   }
 
@@ -233,11 +262,16 @@
   function refreshDate() {
     const current = dateKey();
     if (displayedDate === current || document.hidden || document.querySelector('dialog[open]')) return;
+    const followingToday = by('map').hidden && singleDay && dateKey(nodes[selected].date) === displayedDate;
     displayedDate = current;
-    if (by('map').hidden && todayOnly) focusToday();
+    navigation.refreshCounter();
+    if (followingToday) focusToday();
     else {
       renderDailyProgress();
-      if (by('map').hidden) renderMarkers();
+      if (by('map').hidden) {
+        breadcrumbs();
+        renderMarkers();
+      }
     }
   }
   function scheduleMidnight() {

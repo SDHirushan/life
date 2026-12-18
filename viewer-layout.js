@@ -8,6 +8,24 @@
   const routes = {year:'Explore months', month:'Explore weeks', week:'Explore days'};
   let active;
 
+  function priorityPicker(value) {
+    const select = document.createElement('select');
+    select.className = 'quest-priority';
+    select.title = 'Quest priority';
+    for (const level of window.LQMilestoneModel.priorities) {
+      select.add(new Option(level[0].toUpperCase() + level.slice(1), level));
+    }
+    select.value = value;
+    return select;
+  }
+  const newPriority = priorityPicker('medium');
+  newPriority.id = 'hq-new-priority';
+  const priorityLabel = document.createElement('label');
+  priorityLabel.className = 'new-priority-label';
+  priorityLabel.append('Priority', newPriority);
+  newPriority.setAttribute('aria-label', 'New quest priority');
+  $('hq-add-task').before(priorityLabel);
+
   function year(index) {
     const chapter = chapters[index];
     if (!chapter) return;
@@ -74,6 +92,7 @@
     $('year-description').value = chapter?.desc || '';
     $('hq-notes').value = record.notes || '';
     $('hq-new-task').value = '';
+    newPriority.value = 'medium';
     $('hq-journal').hidden = !plan.reviewDate;
     $('hq-advance').hidden = !plan.explore;
     $('hq-advance').textContent = plan.explore ? routes[level] + ' →' : '';
@@ -123,6 +142,8 @@
       </div>`;
     const [check, name] = row.querySelectorAll('input');
     const [details, remove, photos] = row.querySelectorAll('button');
+    const priority = priorityPicker(task.priority);
+    name.after(priority);
     const extra = row.querySelector('.quest-extra');
     const description = row.querySelector('textarea');
     check.checked = task.done;
@@ -131,6 +152,7 @@
     function labels() {
       const title = task.text || 'quest';
       check.setAttribute('aria-label', 'Complete ' + title);
+      priority.setAttribute('aria-label', 'Priority for ' + title);
       remove.setAttribute('aria-label', 'Remove ' + title);
       details.setAttribute('aria-label', 'Details and photos for ' + title);
     }
@@ -139,6 +161,11 @@
       task.done = check.checked;
       save();
       updateCounts();
+    };
+    priority.onchange = () => {
+      task.priority = priority.value;
+      save();
+      if (active.reviewDate === localDateKey()) renderDailyProgress();
     };
     name.oninput = () => {
       if (!name.value.trim()) return;
@@ -188,18 +215,24 @@
     updateCounts();
   }
 
+  function revealQuestForm() {
+    $('quest-form').scrollIntoView({block:'nearest'});
+  }
+  $('hq-new-task').onfocus = revealQuestForm;
   $('quest-form').onsubmit = event => {
     event.preventDefault();
     const input = $('hq-new-task');
     const text = input.value.trim();
     if (!text) return;
-    const task = window.LQMilestoneModel.normalizeTask({text});
+    const task = window.LQMilestoneModel.normalizeTask({text, priority:newPriority.value});
     active.record.tasks.push(task);
     list.append(questRow(task));
     input.value = '';
+    newPriority.value = 'medium';
     input.focus();
     save();
     updateCounts();
+    revealQuestForm();
   };
 
   for (const id of ['hq-title','hq-desc','year-description','hq-notes']) {

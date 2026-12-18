@@ -9,6 +9,13 @@
 (() => {
     'use strict';
 
+    const priorities = Object.freeze(['high', 'medium', 'low']);
+
+    // Keep the editor's original order intact, including ties on the map.
+    function byPriority(tasks) {
+        return [...tasks].sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority));
+    }
+
     function newQuestId() {
         return globalThis.crypto?.randomUUID?.() ||
             `quest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -24,6 +31,7 @@
             id: String(value.id || newQuestId()),
             text: String(value.text ?? value.title ?? ''),
             description: String(value.description || ''),
+            priority: priorities.includes(value.priority) ? value.priority : 'medium',
             done: Boolean(value.done)
         };
     }
@@ -189,6 +197,8 @@
 
     // Public API
     window.LQMilestoneModel = Object.freeze({
+        priorities,
+        byPriority,
         preparePlan,
         progress,
         normalizeTask,

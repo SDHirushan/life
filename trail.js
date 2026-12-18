@@ -90,6 +90,22 @@ window.LQTrail = (() => {
     <path d="M11 33h42M17 39h21m5 0h4M24 45h16M29 51h6" stroke="var(--shine)" stroke-width="2.6" stroke-linecap="round"/>`;
   const emblems = {year:crown, month:sunrise, week:summit, day:compass};
 
+  // These ornaments share the marker's hit area and accessible name.
+  const traveler = `
+    <picture>
+      <source media="(prefers-reduced-motion:no-preference)" srcset="assets/viking.svg?v=1a#motion">
+      <img class="hq-traveler" src="assets/viking.svg?v=1" alt="" draggable="false">
+    </picture>`;
+  const victoryFlag = `
+    <svg class="hq-flag" viewBox="0 0 44 44" fill="none" stroke-linejoin="round">
+      <path d="M41 42L31 4" stroke="#111523" stroke-width="6" stroke-linecap="round"/>
+      <path d="M41 42L31 4" stroke="#ffda83" stroke-width="3"/>
+      <path d="M32 7C21 1 13 16 2 10L10 18L6 30C19 34 24 19 37 25Z" fill="#037961" stroke="#101821" stroke-width="4"/>
+      <path d="M32 7C21 1 13 16 2 10L10 18L6 30C19 34 24 19 37 25Z" stroke="#ffe29d" stroke-width="2"/>
+      <path d="M21 10L24 14L30 15L25 18L24 24L21 20L15 19L20 16Z" fill="#fff5b5"/>
+      <circle cx="31" cy="4" r="3.2" fill="#fff1a1" stroke="#301a16" stroke-width="1.5"/>
+    </svg>`;
+
   function makeMarker(stop, current) {
     const {kind, title, date, highlight, counts, done, open, openPhotos, compact} = stop;
     const point = document.createElement('div');
@@ -113,6 +129,8 @@ window.LQTrail = (() => {
           <circle cx="32" cy="32" r="29" stroke="var(--metal)" stroke-width="2.6" stroke-dasharray="1 4.06" opacity=".63"/>
           ${done ? check : emblems[kind]}
         </svg>
+        ${current ? traveler : ''}
+        ${done ? victoryFlag : ''}
       </span>
       <span class="hq-tag" aria-hidden="true">
         <span class="hq-tag-title"></span>
@@ -266,7 +284,17 @@ window.LQTrail = (() => {
       const zoom = roadmap ? Math.min(1.16, roadZoom, h / 400) : Math.min(.74, w / (battle ? 590 : 490));
       // Even on a tall phone, leave enough painting below a single day
       // to put its marker at the center of the screen.
-      const normal = Math.max(w / width, h / height, zoom, span ? 0 : h / (2 * (height - first.y)));
+      // On phones the checklist sits below the marker. Keep the same focal
+      // point when there is room, otherwise move up and extend the painting.
+      let centerY = h / 2;
+      if (terrain.classList.contains('is-today')) {
+        const card = document.getElementById('today-card');
+        const narrow = card.offsetLeft + card.offsetWidth > w / 2 - 130;
+        if (narrow) centerY = Math.min(centerY, card.offsetTop - 58);
+        centerY = Math.max(centerY, 50);
+        terrain.style.setProperty('--traveler-space', Math.max(0,centerY - 48) + 'px');
+      }
+      const normal = Math.max(w / width, h / height, zoom, span ? 0 : (h - centerY) / (height - first.y));
       const fit = span > 0 ? Math.max(1, h - 2 * inset) / span : normal;
       overview.hidden = span === 0 || (!roadmap && span * normal <= h - 184);
       if (overview.hidden) view = 'focus';
@@ -276,6 +304,11 @@ window.LQTrail = (() => {
       const gap = span * scale / Math.max(1, points.length - 1);
       const tight = points.length > 1 && gap < (roadmap && !overviewMode ? 76 : 90);
       const tiny = tight && gap < 52;
+      // Leave room for the dial and the neighboring stop, even in landscape.
+      const topRoom = (h - (overview.hidden ? span * scale : 0)) / 2;
+      const space = Math.min(104, topRoom - (w <= 820 ? 38 : 46),
+        span ? gap - (w <= 820 ? 66 : 80) : Infinity);
+      terrain.style.setProperty('--trail-headroom', (space >= 40 ? space : 0) + 'px');
       fadeInset = overviewMode ? inset - 22 : 18;
       terrain.classList.toggle('is-wide', overviewMode);
       terrain.classList.toggle('is-tight', tight);
@@ -305,7 +338,7 @@ window.LQTrail = (() => {
         group.style.setProperty('--room', `${room - (inline ? 46 : 0)}px`);
       });
       if (overview.hidden) {
-        const center = h / 2 - (first.y + last.y) * scale / 2;
+        const center = centerY - (first.y + last.y) * scale / 2;
         minTop = maxTop = Math.max(h - sceneHeight * scale, Math.min(0, center));
       } else if (overviewMode) {
         maxTop = inset - last.y * scale;
@@ -353,7 +386,9 @@ window.LQTrail = (() => {
       view = view === 'focus' ? 'world' : 'focus';
       render();
     };
-    new ResizeObserver(() => position(focus)).observe(terrain);
+    const resize = new ResizeObserver(() => position(focus));
+    resize.observe(terrain);
+    if (!roadmap) resize.observe(document.getElementById('today-card'));
     window.addEventListener('lifequest:scenery-change', () => render(centered < 0 ? focus : centered));
 
     function center() {

@@ -1,0 +1,36 @@
+/* The selected stop carries the traveler. The map controls stay clickable. */
+.hq-dial picture {display:contents}
+.hq-traveler, .hq-flag {
+  pointer-events:none;
+  position:absolute;
+  z-index:1;
+  user-select:none;
+  width:auto;
+}
+.hq-traveler {
+  bottom:calc(100% - 4px);
+  left:50%;
+  transform:translateX(-50%);
+  height:var(--trail-headroom,0px);
+  background:radial-gradient(ellipse 32% 3% at 50% 98%,#060916 45%,transparent 100%);
+  filter:drop-shadow(0 1px 1px #ffd17f) drop-shadow(0 4px 4px #04040cd9);
+}
+.is-today .hq-traveler {
+  height:min(var(--traveler-space,30dvh),clamp(112px,22dvh,208px));
+  bottom:calc(100% - 6px);
+}
+.is-wide .hq-traveler {display:none}
+.hq-flag {
+  height:60%;
+  right:72%;
+  bottom:65%;
+  z-index:2;
+  filter:drop-shadow(0 2px 1px #061414c7);
+}
+.label-left .hq-flag {
+  right:auto;
+  left:72%;
+  transform:scaleX(-1);
+}
+.is-tight .hq-flag {height:53%;bottom:61%}
+.is-tiny .hq-flag {height:48%;bottom:54%}

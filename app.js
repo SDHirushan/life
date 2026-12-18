@@ -342,7 +342,7 @@ function localDateKey(date = new Date()) {
 function renderDailyProgress() {
   const plan = hierarchyState['day:' + localDateKey()];
   const {done, total} = planProgress(plan ? [plan] : []);
-  const next = plan?.tasks.find(task => !task.done);
+  const next = window.LQMilestoneModel.byPriority(plan?.tasks || []).find(task => !task.done);
   $('daily-name').textContent = next?.text || (total ? "Today's quests done" : "Today's mission");
   $('daily-name').title = $('daily-name').textContent;
   $('daily-count').textContent = (plan?.done ? '✓ ' : '') + (total ? `${done}/${total}` : '0 quests');
@@ -481,6 +481,7 @@ const roadmapTrail = window.LQTrail.create($('map'), $('overview'), {sectionSize
 // Both maps share the same toolbar, menu, and weather canvas.
 function showCalendar(active) {
   document.body.classList.toggle('hq-active', active);
+  $('today-card').hidden = true;
   $('map').hidden = active;
   $('recenter').hidden = false;
   $('hq-canvas').hidden = $('calendar-nav').hidden = !active;
@@ -488,7 +489,7 @@ function showCalendar(active) {
 
 // Each period includes quests in its descendants. Index the saved weeks and
 // days once, without creating empty plans for every month visited on the map.
-function roadmapStops() {
+function roadmapStops(previewYear) {
   const children = new Map();
   for (const [id, plan] of Object.entries(hierarchyState)) {
     const match = /^(?:week|day):(\d{4}-\d{2})-/.exec(id);
@@ -498,10 +499,16 @@ function roadmapStops() {
   }
 
   const now = new Date();
-  return chapters.flatMap((chapter, i) => {
+  const source = previewYear ? [{year:previewYear}] : chapters;
+  return source.flatMap((chapter, i) => {
     const year = Number(chapter.year);
-    const name = getYearChapterName(i);
-    const counts = planProgress([yearData[i]]);
+    const name = previewYear ? 'Year ' + year : getYearChapterName(i);
+    const counts = planProgress(previewYear ? [] : [yearData[i]]);
+    function beginPlan() {
+      if (!previewYear) return i;
+      addRoadmapYear({year, silent:true, select:false});
+      return chapters.findIndex(c => Number(c.year) === year);
+    }
     const months = MONTH_FULL.map((fullName, month) => {
       const record = savedAnnual[`${year}_${month}`];
       const key = `${year}-${String(month + 1).padStart(2, '0')}`;
@@ -517,21 +524,26 @@ function roadmapStops() {
         highlight: year === now.getFullYear() && month === now.getMonth() ? 'Now' : '',
         counts: progress, done: record?.done,
         open() {
+          beginPlan();
           selectMonthChapter(month, year);
           window.LQEditor.month(year, month);
         },
-        openPhotos: () => window.LQMonthVisions.openMonth(year, month)
+        openPhotos() {
+          beginPlan();
+          window.LQMonthVisions.openMonth(year, month);
+        }
       };
     });
     return [{
       kind: 'year', year, title: name, compact: String(year),
       date: name === 'Year ' + year ? '12 months' : 'Year ' + year,
-      counts, done: yearData[i].done,
+      counts, done: !previewYear && yearData[i].done,
       open() {
-        selectYearChapter(i);
-        window.LQEditor.year(i);
+        const index = beginPlan();
+        selectYearChapter(index);
+        window.LQEditor.year(index);
       },
-      openPhotos: () => openDreamScene(i)
+      openPhotos: () => openDreamScene(beginPlan())
     }, ...months];
   });
 }
@@ -539,9 +551,22 @@ function roadmapStops() {
 function renderRoadmap(view = 'focus') {
   if (!chapters.length) return window.LQHierarchy.focusToday();
   showCalendar(false);
+  window.LQNavigation.syncYear(Number(chapters[selectedYearIdx].year), selectedMonthIdx);
   renderNav();
   const index = selectedYearIdx * stopsPerYear + (selectedMonthIdx === null ? 0 : selectedMonthIdx + 1);
   roadmapTrail.show(roadmapStops(), index, view);
+}
+
+// A calendar jump is read-only until a stop is opened for planning.
+function showYearMap(date) {
+  const year = date.getFullYear(), month = date.getMonth();
+  if (selectMonthChapter(month, year, 'months')) return;
+  selectedYearIdx = -1;
+  selectedMonthIdx = month;
+  showCalendar(false);
+  window.LQNavigation.syncYear(year, month);
+  renderNav();
+  roadmapTrail.show(roadmapStops(year), month + 1, 'months');
 }
 
 function selectYearChapter(i) {

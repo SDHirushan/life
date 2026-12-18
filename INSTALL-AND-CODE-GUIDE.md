@@ -15,15 +15,19 @@ Older versions stored unassigned plans and photos directly in the browser. Life 
 The map starts at today's stop. Your browser's local date determines which mission appears. The top bar shows today's next unfinished quest and the number completed. Simply loading the map leaves your saved years unchanged.
 
 - **Today** opens the Daily Mission. Set a mission name, add quests or tap **Complete**. Opening a day or week plan adds its year if missing.
-- **+ Add** creates any year from 1900 through 2200 with all twelve months. The mission name is optional.
+- Tick or untick quests on the day map. Use **+ Add quest** in the checklist to add another. High priority appears first, followed by Medium and Low. Existing quests default to Medium. The editor preserves the order you added them in.
+- **+ Add** offers **Quest**, **Mission** and **Year**. Check the date before adding a task or setting that day's mission. **Year** creates a year from 1900 through 2200 with all twelve months.
+- Choose **Year**, **Month**, **Week** or **Day** above the map. The arrows move one period at a time. Tap the date to jump directly to a day. The Week switch shows Monday through Sunday across month boundaries. Weekly mission records still belong to their month. Use **Home** on mobile or the Life Quest logo on desktop to return to today.
+- Choose **Day counter**, set a date and optionally add a label. The counter shows days left, zero on the date itself or days since. It follows your local calendar even while browsing other dates. Tap the counter to edit or remove it. It saves to your account.
+- **Stats** shows the selected month's heatmap and weekly totals, plus monthly completion rates for the year. Only quests assigned to individual dates count. The best day has the most completed quests, with ties decided by completion rate and then earliest date. Tap a month to inspect it or a date to jump to its map.
 - **Menu** opens the sidebar. Choose **This week** for nearby days, open the parent month or week map, or select a saved year. Use **⋮** beside a year for **Edit** or **Delete**. Confirming deletion removes that year's plans and photos. The Daily Review journal keeps its entries.
-- Drag, swipe or scroll along the trail. A crown marks a year, a sunrise marks a month, a summit marks a week and a compass marks a day. Completed stops show a check mark.
+- Drag, swipe or scroll along the trail. A crown marks a year, a sunrise marks a month, a summit marks a week and a compass marks a day. The Viking travels with the selected stop where space allows. Completed missions show a flag and check mark. Device reduced motion settings stop the Viking animation.
 - Tap a stop to open its plan. Choose **Explore months** from a year, **Explore weeks** from a month or **Explore days** from a week. Expand **More options** for objectives, descriptions, notes, photos and Google Calendar.
 - On the year map, **Menu → World view** shows all saved years, or all twelve months if you have one year. **Find me** returns to the selected stop.
 - **Menu → Theme** switches all four maps between **Battlefield** and **Forest**. Battlefield is the default. Turn off **Rain, smoke and embers** to keep the image still. The map also honors the device's reduced motion setting. The menu includes the day and night switch.
 - Add quests and check them off as you finish. Open **Details** for a description and photos. Earlier extra milestones appear as quests with their original photos.
 - The percentage in **Menu** counts completed quests out of all quests added to the roadmap. A marker's quest count includes the plans beneath it. Empty calendar periods add nothing to the total. Independently completed years, months, weeks and days appear below it.
-- **Daily Review** opens on today's date from the menu or the selected date from a day plan. Write a **Quick review** or expand **Detailed review**. Quick edits keep the other three answers intact.
+- **Review** beside the map opens the selected date. **Daily Review** in Menu opens today. Write a **Quick review** or expand **Detailed review**. Quick edits keep the other three answers intact.
 
 ## Add and view photos
 
@@ -40,7 +44,7 @@ The bundled Supabase SDK is the unmodified `dist/umd/supabase.js` from `@supabas
 
 ## Check the app locally
 
-Run `node --test tests/planner.test.cjs`. With Playwright and Chromium installed, run `node --test tests/trail.browser.cjs`. Set `CHROMIUM_PATH` to use a specific Chromium executable. The browser suite uses the bundled SDK with an isolated HTTP fixture for Auth, PostgREST and Storage. Tests never sign in to production.
+Run `node --test tests/planner.test.cjs`. With Playwright and Chromium installed, run `node --test tests/trail.browser.cjs tests/stats.test.cjs`. Set `CHROMIUM_PATH` to use a specific Chromium executable. The browser suite uses the bundled SDK with an isolated HTTP fixture for Auth, PostgREST and Storage. Tests never sign in to production.
 
 ## Configure a new Supabase project
 
